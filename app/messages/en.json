@@ -84,6 +84,7 @@
     "description": "Knowbase Admin Dataset/Ingestion control surface (minimal shell)"
   },
   "userData": {
+    "pages": { "previous": "Previous", "next": "Next" },
     "usage": {
       "title": "User data usage",
       "lead": "Space used by each user (1 GB each), largest first; public originals count for nobody.",

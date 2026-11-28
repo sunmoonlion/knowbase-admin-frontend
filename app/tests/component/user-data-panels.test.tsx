@@ -70,7 +70,7 @@ describe('user data panels', () => {
     vi.stubGlobal('confirm', () => true)
     page(<MaterialsPanel csrfToken={'c'.repeat(32)} canDispose />)
     fireEvent.click(await screen.findByRole('button', { name: '违规.pdf' }))
-    expect(calls[0].url).toBe('/api/admin/v1/user-data/materials?disabled=true')
+    expect(calls[0].url).toBe('/api/admin/v1/user-data/materials?disabled=true&limit=51&offset=0')
     const disable = await screen.findByRole('button', { name: '禁用' })
     expect(disable).toBeDisabled()
     fireEvent.change(screen.getByLabelText('原因（必填，最多 80 字）'), {
@@ -83,14 +83,15 @@ describe('user data panels', () => {
     expect((sent?.init?.headers as Record<string, string>)['X-CSRF-Token']).toBe('c'.repeat(32))
   })
 
-  it('operators see no dispose buttons', async () => {
+  it('operators see deletion lookup errors and no dispose buttons', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async (url: string) => (url.includes('/deletions') ? json([]) : json([MATERIAL]))),
+      vi.fn(async (url: string) => (url.includes('/deletions') ? json({}, 503) : json([MATERIAL]))),
     )
     page(<MaterialsPanel csrfToken={'c'.repeat(32)} canDispose={false} />)
     fireEvent.click(await screen.findByRole('button', { name: '违规.pdf' }))
     expect(await screen.findByText('禁用、清除只有 admin 能做。')).toBeInTheDocument()
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '禁用' })).not.toBeInTheDocument()
   })
 })

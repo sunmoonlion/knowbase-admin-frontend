@@ -5,7 +5,8 @@ import { useState } from 'react'
 
 import type { AdminMaterial } from '@/contracts/user-data'
 
-import { useDeletions, useDispose, useMaterials } from '../api/user-data'
+import { PageControls } from './page-controls'
+import { PAGE_SIZE, useDeletions, useDispose, useMaterials } from '../api/user-data'
 import { cleanReason, materialQuery } from '../model/user-data'
 
 // 被禁用资料的处理（0044 第四节、0043 第 2.8 节）：找资料、禁用（违规处置：停一切新读取，
@@ -22,7 +23,8 @@ export function MaterialsPanel({
   const [form, setForm] = useState({ owner: '', materialId: '', disabled: true })
   const [query, setQuery] = useState<string | null>(materialQuery(form))
   const [open, setOpen] = useState<string | null>(null)
-  const materials = useMaterials(query)
+  const [offset, setOffset] = useState(0)
+  const materials = useMaterials(query, offset)
   return (
     <div className="space-y-6">
       <section className="reference-card">
@@ -31,6 +33,8 @@ export function MaterialsPanel({
           className="reference-actions items-end"
           onSubmit={(event) => {
             event.preventDefault()
+            setOffset(0)
+            setOpen(null)
             setQuery(materialQuery(form))
           }}
         >
@@ -78,7 +82,7 @@ export function MaterialsPanel({
         {materials.data && materials.data.length === 0 ? (
           <p className="crud-empty">{t('none')}</p>
         ) : null}
-        {materials.data?.map((m) => (
+        {materials.data?.slice(0, PAGE_SIZE).map((m) => (
           <MaterialRow
             key={m.material_id}
             material={m}
@@ -88,6 +92,14 @@ export function MaterialsPanel({
             canDispose={canDispose}
           />
         ))}
+        <PageControls
+          offset={offset}
+          count={materials.data?.length ?? 0}
+          onPage={(next) => {
+            setOpen(null)
+            setOffset(next)
+          }}
+        />
       </section>
     </div>
   )
@@ -143,6 +155,8 @@ function MaterialRow({
         <div className="space-y-3">
           <div>
             <h3 className="font-medium">{t('events')}</h3>
+            {deletions.isPending && <p>{t('loading')}</p>}
+            {deletions.isError && <p role="alert">{t('failed')}</p>}
             {deletions.data && deletions.data.length === 0 ? (
               <p className="text-xs">{t('noEvents')}</p>
             ) : null}

@@ -84,6 +84,7 @@
     "description": "Knowbase Admin Dataset/Ingestion 控制台（最小域壳）"
   },
   "userData": {
+    "pages": { "previous": "上一页", "next": "下一页" },
     "usage": {
       "title": "用户资料用量",
       "lead": "各用户名下资料占的空间（每人 1 GB），多的在前；公开原件不算谁的空间。",

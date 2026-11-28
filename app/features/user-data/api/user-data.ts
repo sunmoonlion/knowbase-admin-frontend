@@ -16,10 +16,12 @@ import { readJson, seg } from '@/lib/api/read-json'
 const BASE = '/api/admin/v1/user-data'
 const root = ['knowbase', 'user-data'] as const
 
-export function useUsage() {
+export const PAGE_SIZE = 50
+
+export function useUsage(offset: number) {
   return useQuery({
-    queryKey: [...root, 'usage'],
-    queryFn: () => readJson(usageSchema, `${BASE}/usage`),
+    queryKey: [...root, 'usage', offset],
+    queryFn: () => readJson(usageSchema, `${BASE}/usage?limit=${PAGE_SIZE + 1}&offset=${offset}`),
   })
 }
 
@@ -31,10 +33,14 @@ export function useVocabulary() {
 }
 
 // 不给条件就不取：后端要所有者、编号或「只看禁用」之一
-export function useMaterials(query: string | null) {
+export function useMaterials(query: string | null, offset: number) {
   return useQuery({
-    queryKey: [...root, 'materials', query],
-    queryFn: () => readJson(adminMaterialSchema.array(), `${BASE}/materials?${query}`),
+    queryKey: [...root, 'materials', query, offset],
+    queryFn: () =>
+      readJson(
+        adminMaterialSchema.array(),
+        `${BASE}/materials?${query}&limit=${PAGE_SIZE + 1}&offset=${offset}`,
+      ),
     enabled: query !== null,
   })
 }

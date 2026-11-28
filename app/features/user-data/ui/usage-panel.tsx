@@ -2,13 +2,16 @@
 
 import { useTranslations } from 'next-intl'
 
-import { useUsage } from '../api/user-data'
+import { useState } from 'react'
+import { PageControls } from './page-controls'
+import { PAGE_SIZE, useUsage } from '../api/user-data'
 import { formatBytes, share } from '../model/user-data'
 
 // 用户资料的用量（0044 第四节）：各用户占了多少空间（每人 1 GB），多的在前。
 export function UsagePanel() {
   const t = useTranslations('userData.usage')
-  const usage = useUsage()
+  const [offset, setOffset] = useState(0)
+  const usage = useUsage(offset)
   return (
     <section className="reference-card" aria-label={t('title')}>
       {usage.isPending ? <p className="crud-state">{t('loading')}</p> : null}
@@ -33,7 +36,7 @@ export function UsagePanel() {
                 </tr>
               </thead>
               <tbody>
-                {usage.data.users.map((row) => (
+                {usage.data.users.slice(0, PAGE_SIZE).map((row) => (
                   <tr key={row.subject}>
                     <td className="font-mono">{row.subject}</td>
                     <td>{row.materials}</td>
@@ -46,6 +49,7 @@ export function UsagePanel() {
           </div>
         )
       ) : null}
+      <PageControls offset={offset} count={usage.data?.users.length ?? 0} onPage={setOffset} />
     </section>
   )
 }
