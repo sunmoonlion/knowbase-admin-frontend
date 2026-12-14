@@ -1,3 +1,4 @@
+import { rolesForPage } from '@/lib/staff-access'
 import type { Metadata } from 'next'
 import { getTranslations } from 'next-intl/server'
 
@@ -15,7 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
 // 用户资料的用量（SDD 0044 第四节）
 export default async function Page({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params
-  await requireAnyRole(locale, ['admin', 'operator'])
+  await requireAnyRole(locale, rolesForPage('user-data-usage'))
   const t = await getTranslations('userData.usage')
   return (
     <div>

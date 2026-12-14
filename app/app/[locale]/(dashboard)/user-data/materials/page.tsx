@@ -1,3 +1,4 @@
+import { canPerform, rolesForPage } from '@/lib/staff-access'
 import type { Metadata } from 'next'
 import { getTranslations } from 'next-intl/server'
 
@@ -15,7 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
 // 被禁用资料的处理（SDD 0044 第四节）
 export default async function Page({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params
-  const session = await requireAnyRole(locale, ['admin', 'operator'])
+  const session = await requireAnyRole(locale, rolesForPage('user-data-materials'))
   const t = await getTranslations('userData.materials')
   return (
     <div>
@@ -25,7 +26,7 @@ export default async function Page({ params }: { params: Promise<{ locale: strin
       </div>
       <MaterialsPanel
         csrfToken={session.csrf_token}
-        canDispose={session.user.roles.includes('admin')}
+        canDispose={canPerform(session.user.roles, 'purge')}
       />
     </div>
   )

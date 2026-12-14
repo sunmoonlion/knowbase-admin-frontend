@@ -1,3 +1,4 @@
+import { rolesForPage } from './staff-access'
 import {
   BookA,
   ChartNoAxesCombined,
@@ -41,7 +42,7 @@ export const adminNavigation: readonly AdminNavigationItem[] = [
     path: '/knowledge/ingestions',
     labelKey: 'knowledgeIngestions',
     icon: BookOpen,
-    requiredRoles: ['admin', 'operator'],
+    requiredRoles: rolesForPage('knowledge-ingestions'),
   },
   // 用户资料：用量、词表、被禁用资料的处理（SDD 0044 第四节）
   {
@@ -49,21 +50,21 @@ export const adminNavigation: readonly AdminNavigationItem[] = [
     path: '/user-data/usage',
     labelKey: 'userDataUsage',
     icon: HardDrive,
-    requiredRoles: ['admin', 'operator'],
+    requiredRoles: rolesForPage('user-data-usage'),
   },
   {
     key: 'user-data-vocabulary',
     path: '/user-data/vocabulary',
     labelKey: 'userDataVocabulary',
     icon: BookA,
-    requiredRoles: ['admin', 'operator'],
+    requiredRoles: rolesForPage('user-data-vocabulary'),
   },
   {
     key: 'user-data-materials',
     path: '/user-data/materials',
     labelKey: 'userDataMaterials',
     icon: ShieldBan,
-    requiredRoles: ['admin', 'operator'],
+    requiredRoles: rolesForPage('user-data-materials'),
   },
   {
     key: 'reference',
