@@ -57,6 +57,10 @@ test('workspace route renders only after the paired backend validates its opaque
   expect(response?.headers()['cache-control']).toContain('no-store')
   await expect(page.locator('[data-route-class="authenticated-workspace"]')).toBeVisible()
   await expect(page.getByText('Signed in as Paired E2E User')).toBeVisible()
+  await expect(page.getByText(/Supply · Unavailable/)).toBeVisible()
+  await expect(page.getByRole('combobox', { name: 'Governance role' })).toHaveValue(
+    'knowbase.operations',
+  )
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
 })
 
@@ -103,10 +107,12 @@ test('workspace honors reduced motion', async ({ context, page }) => {
   ])
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/en/dashboard')
-  const reducedMotion = await page.locator('.admin-sidebar').evaluate((element) => ({
-    matches: matchMedia('(prefers-reduced-motion: reduce)').matches,
-    transitionSeconds: Number.parseFloat(getComputedStyle(element).transitionDuration) || 0,
-  }))
+  const reducedMotion = await page
+    .getByRole('navigation', { name: 'Administration navigation' })
+    .evaluate((element) => ({
+      matches: matchMedia('(prefers-reduced-motion: reduce)').matches,
+      transitionSeconds: Number.parseFloat(getComputedStyle(element).transitionDuration) || 0,
+    }))
   expect(reducedMotion.matches).toBe(true)
   expect(reducedMotion.transitionSeconds).toBeLessThanOrEqual(0.01)
 })
@@ -130,10 +136,7 @@ test('server authorization denies a directly entered route that the role cannot 
   await expect(page.getByRole('heading', { name: 'Access denied' })).toBeVisible()
 })
 
-test('unassigned account cannot render business content', async ({
-  context,
-  page,
-}) => {
+test('unassigned account cannot render business content', async ({ context, page }) => {
   await context.addCookies([
     {
       name: 'sunmoonai_knowbase_admin_sid',
