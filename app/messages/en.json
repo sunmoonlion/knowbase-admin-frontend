@@ -17,8 +17,8 @@
     "back": "Back"
   },
   "public": {
-    "title": "A secure and auditable governance console foundation",
-    "description": "Identity, authorization, session, data access and release boundaries are governed by explicit contracts.",
+    "title": "KnowBase administration",
+    "description": "Sign in with your staff account to handle the items assigned to you.",
     "login": "Administrator sign in",
     "workspace": "Open governance console"
   },
@@ -42,8 +42,8 @@
     "errorAuthFailed": "Sign-in failed. Verify the Casdoor Admin application, callback URL and backend logs.",
     "errorNoCode": "No authorization code was returned. Start sign-in again.",
     "errorOAuthGeneric": "Authorization was denied or cancelled. Please try again.",
-    "dashboardWelcome": "Welcome to SunmoonAI Admin",
-    "signedInAs": "Administrator: {name}",
+    "dashboardWelcome": "After switching assignments, reopen the item under your current assignment.",
+    "signedInAs": "Signed in as {name}",
     "signupSuccessHint": "Sign-up succeeded. Sign in to enter this site."
   },
   "nav": {
@@ -51,8 +51,6 @@
     "dashboard": "Governance console",
     "settings": "Settings",
     "knowledgeIngestions": "Knowledge ingestions",
-    "reference": "CRUD reference",
-    "richReference": "Rich capability reference",
     "mainNavigation": "Administration navigation",
     "breadcrumb": "Breadcrumb",
     "openTabs": "Open pages",
@@ -60,8 +58,6 @@
     "collapseMenu": "Collapse navigation",
     "expandMenu": "Expand navigation",
     "closeTab": "Close {name}",
-    "governance": "Administration capability migration",
-    "governanceDescription": "P0-007E will add navigation, authorization, CRUD, audit and shared tooling on this foundation.",
     "userDataUsage": "User data usage",
     "userDataVocabulary": "Vocabulary",
     "userDataMaterials": "Disabled material"
@@ -84,7 +80,10 @@
     "description": "Knowbase Admin Dataset/Ingestion control surface (minimal shell)"
   },
   "userData": {
-    "pages": { "previous": "Previous", "next": "Next" },
+    "pages": {
+      "previous": "Previous",
+      "next": "Next"
+    },
     "usage": {
       "title": "User data usage",
       "lead": "Space used by each user (1 GB each), largest first; public originals count for nobody.",
