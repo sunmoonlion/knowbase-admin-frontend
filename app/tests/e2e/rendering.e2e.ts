@@ -94,7 +94,7 @@ test('admin shell exposes role-filtered navigation, tabs and interface preferenc
   await expect(page).toHaveURL(/\/zh-CN\/settings$/)
 })
 
-test('workspace honors reduced motion', async ({ context, page }) => {
+test('workspace honors reduced motion', async ({ context, page, isMobile }) => {
   await context.addCookies([
     {
       name: 'sunmoonai_knowbase_admin_sid',
@@ -107,6 +107,10 @@ test('workspace honors reduced motion', async ({ context, page }) => {
   ])
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/en/dashboard')
+  if (isMobile) {
+    await expect(page.getByRole('combobox', { name: 'Governance role' })).toBeVisible()
+    await page.getByRole('button', { name: 'Open navigation' }).tap()
+  }
   const reducedMotion = await page
     .getByRole('navigation', { name: 'Administration navigation' })
     .evaluate((element) => ({
