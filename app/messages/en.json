@@ -248,6 +248,12 @@
     "newOption": "Add a choice",
     "checkOptions": "Keep at least one choice and avoid duplicate names.",
     "wasRule": "Previous rule",
-    "affected": "Materials using this field"
+    "affected": "Materials using this field",
+    "example": "Test two assignments on one material",
+    "sampleExplanation": "This illustration uses two assignments from the catalog. The last query combines the second industry with the first specialty.",
+    "crossed": "Across assignments",
+    "together": "Within one assignment",
+    "yesHit": "Found",
+    "noHit": "No match"
   }
 }

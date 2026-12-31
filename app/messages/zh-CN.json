@@ -248,6 +248,12 @@
     "newOption": "增加选项",
     "checkOptions": "请保留至少一个可用选项，新名称不能重复。",
     "wasRule": "原规则",
-    "affected": "填写过该项的资料"
+    "affected": "填写过该项的资料",
+    "example": "同一份资料的归属试算",
+    "sampleExplanation": "用目录项模拟一份有两组归属的资料。前两行各查一组，第三行把第二组的行业与第一组的专业一起查。",
+    "crossed": "跨组条件",
+    "together": "组内条件",
+    "yesHit": "能查到",
+    "noHit": "查不到"
   }
 }

@@ -32,6 +32,7 @@ const current = {
       choices: [{ code: 'cn', label: 'A股' }],
     },
   ],
+  example: null,
   definition: { industries: [industry], specialties: [] },
   rights: [{ industry: '*', edit: true, publish: true }],
   unconfirmed: 0,
@@ -80,6 +81,7 @@ it('发布失联，刷新后按原请求查回，不再提交', async () => {
       return Response.json({
         ...draft,
         previous: null,
+        example: null,
         change: draft?.operation,
         digest: 'a'.repeat(64),
         impact: { research: 0, assigned: 0, requests: 0 },
@@ -170,4 +172,24 @@ it('治理岗增加可选值，只提交本次变动，保留既有编码', asyn
       },
     }),
   ])
+})
+it('按服务端试算展示同一份资料的组内和跨组判定', async () => {
+  const other = { ...industry, code: 'ind_0022', label: '非银行金融' }
+  const topic = { ...industry, code: 'spc_0001', industry: industry.code, label: '授信评估' }
+  vi.stubGlobal('fetch', async () =>
+    Response.json({
+      ...current,
+      definition: { industries: [industry, other], specialties: [topic] },
+      example: {
+        groups: [
+          { industry: industry.code, specialty: topic.code },
+          { industry: other.code, specialty: null },
+        ],
+        results: [true, true, false],
+      },
+    }),
+  )
+  page()
+  const sample = await screen.findByRole('region', { name: '同一份资料的归属试算' })
+  expect(sample).toHaveTextContent('跨组条件 · 非银行金融 + 银行 / 授信评估 · 查不到')
 })

@@ -40,6 +40,13 @@ const node = z.discriminatedUnion('kind', [
   industry.extend({ kind: z.literal('industry') }),
   specialty.extend({ kind: z.literal('specialty') }),
 ])
+const exampleGroup = z.object({ industry: z.string(), specialty: z.string().nullable() })
+const example = z
+  .object({
+    groups: z.tuple([exampleGroup, exampleGroup]),
+    results: z.tuple([z.boolean(), z.boolean(), z.boolean()]),
+  })
+  .nullable()
 const edit = z.object({ base: version, node, place_before: z.string().nullable() })
 export const draftSchema = edit.extend({
   operation: z.uuid(),
@@ -48,6 +55,7 @@ export const draftSchema = edit.extend({
   suggestion: z.boolean(),
 })
 export const previewSchema = edit.extend({
+  example,
   change: z.uuid(),
   digest,
   previous: z.union([industry, specialty, dimension]).nullable(),
@@ -65,6 +73,7 @@ export const releaseSchema = z.object({
   released_at: z.iso.datetime({ offset: true }),
 })
 export const overviewSchema = z.object({
+  example,
   revision: version,
   dimensions: z.array(dimension),
   definition: z.object({ industries: z.array(industry), specialties: z.array(specialty) }),

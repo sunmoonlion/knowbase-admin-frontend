@@ -143,6 +143,40 @@ function Browse({ dir, edit }: { dir: Directory; edit?: (value: Edit) => void })
   )
 }
 
+function GroupExample({
+  dir,
+  example,
+  change,
+}: {
+  dir: Directory
+  example: Overview['example']
+  change?: Change['node']
+}) {
+  const t = useTranslations('classification')
+  if (!example) return null
+  const [a, b] = example.groups
+  const label = (code: string) => {
+    const node =
+      change?.code === code && change.kind !== 'dimension' ? change : dir.byCode.get(code)
+    return node ? dir.path(node) : code
+  }
+  const fields = [a, b, { industry: b.industry, specialty: a.specialty }]
+  return (
+    <section aria-label={t('example')} className="space-y-2 rounded border p-3">
+      <h4>{t('example')}</h4>
+      <p>{t('sampleExplanation')}</p>
+      <ol className="space-y-1">
+        {fields.map(({ industry, specialty }, i) => (
+          <li key={industry + '-' + specialty}>
+            {t(i === 2 ? 'crossed' : 'together')} · {label(industry)}
+            {specialty ? ' + ' + label(specialty) : ''}
+            <strong> · {t(example.results[i] ? 'yesHit' : 'noHit')}</strong>
+          </li>
+        ))}
+      </ol>
+    </section>
+  )
+}
 function DirectoryView({ actor, csrfToken, revision, data }: { data: Overview } & EditorSession) {
   const t = useTranslations('classification')
   const dir = useMemo(() => catalog(data), [data])
@@ -277,6 +311,7 @@ function DirectoryView({ actor, csrfToken, revision, data }: { data: Overview } 
                   </p>
                 ),
             )}
+            <GroupExample dir={dir} example={review.example} change={review.node} />
             <p>{t('otherImpact')}</p>
             <div className="reference-actions">
               {canPublish && (
@@ -321,6 +356,7 @@ function DirectoryView({ actor, csrfToken, revision, data }: { data: Overview } 
                 </div>
               ))}
             <Browse dir={dir} edit={canEdit ? start : undefined} />
+            <GroupExample dir={dir} example={data.example} />
             <DimensionList
               fields={data.dimensions}
               start={!revision && dir.global?.edit ? start : undefined}
