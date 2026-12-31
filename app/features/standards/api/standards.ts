@@ -8,7 +8,13 @@ import { ApiClientError, requestJson } from '@/lib/api/client'
 import { AdminReadError, readJson } from '@/lib/api/read-json'
 import { randomUUID } from '@/lib/browser/random-uuid'
 
-const writes = { draft: 'drafts', trial: 'trials', review: 'reviews' } as const
+const writes = {
+  draft: 'drafts',
+  trial: 'trials',
+  review: 'reviews',
+  release: 'releases',
+  control: 'controls',
+} as const
 const root = '/api/admin/v1/user-data/standards/'
 export type Session = { actor: string; csrfToken: string; maintainer: boolean; zh: boolean }
 export function useStandard<T>(actor: string, path: string, schema: z.ZodType<T>) {
@@ -30,12 +36,59 @@ type Issue = 'unknown' | 'closed' | 'invalid' | 'conflict' | 'storage' | 'missin
 const subscribe = () => () => {}
 const onServer = () => null
 
-export function useMappingWork(
+function matches(value: Result, request: ReceiptBody) {
+  if (value.kind !== request.kind) return false
+  if (request.kind === 'control') {
+    return (
+      value.kind === 'control' &&
+      value.action === request.data.action &&
+      value.publication === request.data.publication &&
+      value.expected === request.data.expected &&
+      value.failure === request.data.failure &&
+      value.scope === request.data.scope &&
+      value.reason === request.data.reason
+    )
+  }
+  if (value.kind === 'control') return false
+  if (request.kind === 'draft')
+    return (
+      value.kind === 'draft' &&
+      value.row === request.data.row &&
+      value.base === request.data.base &&
+      value.table_digest === request.data.table_digest &&
+      value.version === request.data.version + 1 &&
+      (!request.data.draft || value.draft === request.data.draft)
+    )
+  if (
+    value.digest !== request.data.digest ||
+    value.draft !== request.data.draft ||
+    value.version !== request.data.version
+  )
+    return false
+  if (request.kind === 'trial') return value.kind === 'trial'
+  if (value.kind !== 'review' && value.kind !== 'release') return false
+  if (
+    value.trial !== request.data.trial ||
+    value.scope !== request.data.scope ||
+    value.reason !== request.data.reason ||
+    value.base !== request.data.base
+  )
+    return false
+  return request.kind === 'review'
+    ? value.kind === 'review' && value.accept === request.data.accept
+    : value.kind === 'release' && value.review === request.data.review
+}
+
+function target(value: Result) {
+  return value.kind === 'control' ? 'publication.' + value.publication : value.row
+}
+
+export function useStandardWork(
   session: Session,
-  row: string,
+  key: string,
   refresh: () => Promise<Error | null>,
 ) {
-  const storage = 'standard.work.' + session.actor + '.' + row
+  const storage = 'standard.work.' + session.actor + '.' + key
   const previous = useSyncExternalStore(
     subscribe,
     () => {
@@ -87,7 +140,7 @@ export function useMappingWork(
     setIssue(undefined)
     try {
       const value = await readJson(receipt, root + 'receipts/' + operation)
-      if (value.operation !== operation || value.row !== row) throw new Error('wrong receipt')
+      if (value.operation !== operation || target(value) !== key) throw new Error('wrong receipt')
       await done(value)
     } catch (error) {
       if (error instanceof AdminReadError && (error.status === 401 || error.status === 403)) {
@@ -125,22 +178,7 @@ export function useMappingWork(
         body: { ...request.data, operation },
       })
       const value = receipt.parse(response)
-      if (
-        value.operation !== operation ||
-        value.kind !== request.kind ||
-        value.row !== row ||
-        (request.kind === 'review' &&
-          value.kind === 'review' &&
-          (value.trial !== request.data.trial ||
-            value.scope !== request.data.scope ||
-            value.accept !== request.data.accept ||
-            value.reason !== request.data.reason ||
-            value.base !== request.data.base)) ||
-        (request.kind !== 'draft' &&
-          (value.digest !== request.data.digest ||
-            value.draft !== request.data.draft ||
-            value.version !== request.data.version))
-      ) {
+      if (value.operation !== operation || target(value) !== key || !matches(value, request)) {
         throw new Error('wrong operation')
       }
       await done(value)
@@ -178,4 +216,4 @@ export function useMappingWork(
     },
   }
 }
-export type Work = ReturnType<typeof useMappingWork>
+export type Work = ReturnType<typeof useStandardWork>

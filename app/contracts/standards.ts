@@ -150,7 +150,87 @@ export const impact = z
     ),
   })
   .omit({ operation: true })
-export const receipt = z.discriminatedUnion('kind', [draft, trial, review])
+const release = z.object({
+  ...reference,
+  kind: z.literal('release'),
+  row: id,
+  review: id,
+  revision: z.string().min(1),
+  reason: z.string(),
+})
+const number = z.number().int().nonnegative()
+const counts = { restore: number, waiting: number, keep: number }
+const identity = { publication: id, last: id, pending: number, sent: number }
+const summary = z.object({
+  ...identity,
+  revision: z.string(),
+  reversed_by: id.nullable(),
+  paused: z.boolean(),
+  can_control: z.boolean(),
+  applied: number,
+  failed: number,
+  superseded: number,
+})
+const original = {
+  material: id.nullable(),
+  name: optional,
+  version: number.nullable(),
+  edition: number.nullable(),
+}
+const calculation = z.object({
+  ...original,
+  id,
+  subject: optional,
+  reading: z.literal('table'),
+  result: number.nullable(),
+  state: z.enum(['pending', 'sent', 'failed', 'applied', 'superseded']),
+  attempt: id.nullable(),
+  reason: optional,
+  can_retry: z.boolean(),
+})
+const control = z.object({
+  ...counts,
+  operation: id,
+  draft: id,
+  version: number,
+  kind: z.literal('control'),
+  publication: id,
+  expected: id,
+  reason: z.string(),
+  failure: id.nullable(),
+  scope: optional,
+  revision: optional,
+  failed_reason: optional,
+  action: z.enum(['pause', 'resume', 'retry', 'rollback']),
+})
+export const publications = z.object({ items: z.array(summary), more: z.boolean() })
+export const progress = summary.extend({
+  row: id.nullable(),
+  rule: mapping.nullable(),
+  items: z.array(calculation),
+  more: z.boolean(),
+})
+export const rollback = z.object({
+  ...counts,
+  ...identity,
+  base: z.string(),
+  scope: z.string().regex(/^[a-f0-9]{64}$/),
+  more: z.boolean(),
+  items: z.array(
+    z.object({
+      ...original,
+      replacement: number.nullable(),
+      outcome: z.enum(['restore', 'waiting', 'keep']),
+    }),
+  ),
+})
+export const receipt = z.discriminatedUnion('kind', [draft, trial, review, release, control])
+export type Publication = z.infer<typeof release>
+export type Summary = z.infer<typeof summary>
+export type Calculation = z.infer<typeof calculation>
+export type Progress = z.infer<typeof progress>
+export type Control = z.infer<typeof control>
+
 export type Impact = z.infer<typeof impact>
 export type Review = z.infer<typeof review>
 const revision = z.object({ current: draft, trial: trial.nullable() })
@@ -179,6 +259,14 @@ export type Trial = z.infer<typeof trial>
 export type Result = z.infer<typeof receipt>
 export type Observation = z.infer<typeof raw>
 export type ReceiptBody =
+  | {
+      kind: 'release'
+      data: Omit<Publication, 'operation' | 'kind' | 'row' | 'total' | 'revision'>
+    }
+  | {
+      kind: 'control'
+      data: Pick<Control, 'publication' | 'expected' | 'reason' | 'action' | 'failure' | 'scope'>
+    }
   | { kind: 'review'; data: Omit<Review, 'operation' | 'kind' | 'row' | 'total'> }
   | {
       kind: 'draft'

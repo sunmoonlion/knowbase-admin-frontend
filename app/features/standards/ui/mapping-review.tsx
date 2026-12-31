@@ -1,5 +1,12 @@
 import { useEffect, useState } from 'react'
-import { impact, type Review, type Impact, type Draft, type Trial } from '@/contracts/standards'
+import {
+  impact,
+  type Review,
+  type Publication,
+  type Impact,
+  type Draft,
+  type Trial,
+} from '@/contracts/standards'
 import { denied, useStandard, type Work } from '../api/standards'
 
 type Props = { draft: Draft; trial: Trial; work: Work; zh: boolean }
@@ -19,7 +26,7 @@ const warnings = {
   read_only: ['当前仅可核对影响范围。', 'View only.'],
 }
 
-export function ReviewResult({ value, zh }: { value: Review; zh: boolean }) {
+export function ReviewResult({ value, zh }: { value: Review | Publication; zh: boolean }) {
   return (
     <div className="space-y-1 break-words">
       <p>{value.reason}</p>
@@ -40,9 +47,26 @@ function Decision({ data, work, zh }: { data: Impact; work: Work; zh: boolean })
   const [reason, setReason] = useState('')
   const [checked, setChecked] = useState(false)
   const { draft, version, base, trial, digest, scope } = data
+  const release = data.can_publish && data.review?.accept
   const locked = work.busy || !!work.outstanding || !reason.trim() || !checked
   function decide(accept: boolean) {
     if (locked) return
+    if (release && data.review) {
+      void work.send({
+        kind: 'release',
+        data: {
+          draft,
+          version,
+          base,
+          trial,
+          digest,
+          scope,
+          reason: reason.trim(),
+          review: data.review.operation,
+        },
+      })
+      return
+    }
     void work.send({
       kind: 'review',
       data: { draft, version, base, trial, digest, scope, reason: reason.trim(), accept },
@@ -51,7 +75,13 @@ function Decision({ data, work, zh }: { data: Impact; work: Work; zh: boolean })
   return (
     <div className="space-y-3">
       <label className="schema-field min-w-0">
-        {zh ? '复核依据' : 'Review rationale'}
+        {release
+          ? zh
+            ? '发布依据'
+            : 'Publication rationale'
+          : zh
+            ? '复核依据'
+            : 'Review rationale'}
         <textarea
           required
           maxLength={500}
@@ -65,32 +95,48 @@ function Decision({ data, work, zh }: { data: Impact; work: Work; zh: boolean })
           checked={checked}
           onChange={(event) => setChecked(event.target.checked)}
         />
-        {zh
-          ? '已核对本版试算与全部影响范围'
-          : 'I have checked this trial and all affected versions'}
+        {release
+          ? zh
+            ? '已核对复核号、通过的试算与全部影响范围'
+            : 'I have checked the review ID, successful trial and all affected versions'
+          : zh
+            ? '已核对本版试算与全部影响范围'
+            : 'I have checked this trial and all affected versions'}
       </label>
       <div className="reference-actions">
-        <button
-          type="button"
-          className="secondary-button"
-          disabled={locked}
-          onClick={() => decide(false)}
-        >
-          {zh ? '退回修订' : 'Return for changes'}
-        </button>
+        {!release && (
+          <button
+            type="button"
+            className="secondary-button"
+            disabled={locked}
+            onClick={() => decide(false)}
+          >
+            {zh ? '退回修订' : 'Return for changes'}
+          </button>
+        )}
         <button
           type="button"
           className="primary-button"
           disabled={locked}
           onClick={() => decide(true)}
         >
-          {zh ? '同意映射' : 'Accept mapping'}
+          {release
+            ? zh
+              ? '发布并分批重算'
+              : 'Publish and recalculate in batches'
+            : zh
+              ? '同意映射'
+              : 'Accept mapping'}
         </button>
       </div>
       <p>
-        {zh
-          ? '复核只记录意见，正式取数保持原样。'
-          : 'This decision records the review. Published values stay unchanged.'}
+        {release
+          ? zh
+            ? '新公开披露会按新规则计算。现有表格逐项通过质检后才切换。'
+            : 'New disclosures will use this rule. Existing results change only after each table passes checks.'
+          : zh
+            ? '复核只记录意见，正式取数保持原样。'
+            : 'This decision records the review. Published values stay unchanged.'}
       </p>
     </div>
   )
@@ -230,9 +276,16 @@ function Affected({ draft, trial, work, zh }: Props) {
         </section>
       )}
       {data.clearance !== 'eligible' && <p>{warnings[data.clearance][zh ? 0 : 1]}</p>}
-      {last === data.total && data.can_review && !data.review && data.clearance === 'eligible' && (
-        <Decision key={data.scope} data={data} zh={zh} work={work} />
-      )}
+      {last === data.total &&
+        ((data.can_review && !data.review) || (data.can_publish && data.review?.accept)) &&
+        data.clearance === 'eligible' && (
+          <Decision
+            key={data.scope + (data.review?.operation ?? '')}
+            data={data}
+            zh={zh}
+            work={work}
+          />
+        )}
     </section>
   )
 }

@@ -26,7 +26,15 @@ export default async function Page({ params, searchParams }: Props) {
   const maintainer = canPerform(session.user.roles, 'standard_rules')
   const invalid =
     (query.row !== undefined && !z.uuid().safeParse(query.row).success) ||
-    (query.tab !== undefined && (!maintainer || query.tab !== 'rules')) ||
+    (query.tab !== undefined &&
+      (!maintainer || (query.tab !== 'rules' && query.tab !== 'releases'))) ||
+    (query.tab === 'releases' && query.row !== undefined) ||
+    (query.publication !== undefined &&
+      (query.tab !== 'releases' || !z.uuid().safeParse(query.publication).success)) ||
+    (query.offset !== undefined &&
+      (typeof query.offset !== 'string' ||
+        !/^\d{1,10}$/.test(query.offset) ||
+        Number(query.offset) > 2147483647)) ||
     Object.values(query).some(Array.isArray)
   if (invalid)
     return (
@@ -48,7 +56,7 @@ export default async function Page({ params, searchParams }: Props) {
       session={{ actor, maintainer, csrfToken: session.csrf_token, zh }}
       query={filters.toString()}
       row={typeof query.row === 'string' ? query.row : null}
-      tab={query.tab === 'rules' ? 'rules' : 'fields'}
+      tab={query.tab === 'releases' ? 'releases' : query.tab === 'rules' ? 'rules' : 'fields'}
     />
   )
 }

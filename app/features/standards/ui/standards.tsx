@@ -4,15 +4,21 @@ import { useState } from 'react'
 import { comparison, fields, rules } from '@/contracts/standards'
 import { denied, type Session, useStandard } from '../api/standards'
 import { Entry, Evidence, issues } from './field-view'
+import { Batches } from './batches'
 import { MappingEditor } from './mapping-editor'
 
-type Page = { session: Session; tab: 'fields' | 'rules'; row: string | null; query: string }
+type Page = {
+  session: Session
+  tab: 'fields' | 'rules' | 'releases'
+  row: string | null
+  query: string
+}
 const section = 'space-y-4 text-sm wrap-anywhere'
 function pageLink(query: string, offset: number, tab = 'fields') {
   const params = new URLSearchParams(query)
   if (offset > 0) params.set('offset', String(offset))
   else params.delete('offset')
-  if (tab === 'rules') params.set('tab', tab)
+  if (tab !== 'fields') params.set('tab', tab)
   return '?' + params.toString()
 }
 function State({
@@ -270,19 +276,30 @@ export function Standards(props: Page) {
               {zh ? '待核字段' : 'Field review'}
             </a>
             {maintainer && (
-              <a
-                href="?tab=rules"
-                aria-current={tab === 'rules' ? 'page' : undefined}
-                className={tab === 'rules' ? 'primary-button' : 'secondary-button'}
-              >
-                {zh ? '映射规则' : 'Mapping rules'}
-              </a>
+              <>
+                <a
+                  href="?tab=rules"
+                  aria-current={tab === 'rules' ? 'page' : undefined}
+                  className={tab === 'rules' ? 'primary-button' : 'secondary-button'}
+                >
+                  {zh ? '映射规则' : 'Mapping rules'}
+                </a>
+                <a
+                  href="?tab=releases"
+                  aria-current={tab === 'releases' ? 'page' : undefined}
+                  className={tab === 'releases' ? 'primary-button' : 'secondary-button'}
+                >
+                  {zh ? '重算记录' : 'Recalculations'}
+                </a>
+              </>
             )}
           </>
         )}
       </nav>
       {row ? (
         <Selected session={props.session} row={row} />
+      ) : tab === 'releases' && maintainer ? (
+        <Batches query={query} session={props.session} />
       ) : tab === 'fields' ? (
         <Fields {...props} />
       ) : (

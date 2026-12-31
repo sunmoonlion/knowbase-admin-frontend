@@ -48,7 +48,8 @@ export function MappingForm(props: Props) {
   const [broad, setBroad] = useState(false)
   const patch = (delta: Partial<Mapping>) => setRule((value) => ({ ...value, ...delta }))
   const conflict = base.draft?.operation !== current?.operation || base.release !== options.base
-  const dirty = JSON.stringify(rule) !== JSON.stringify(base.rule)
+  const outdated = !!current && current.base !== options.base
+  const dirty = outdated || JSON.stringify(rule) !== JSON.stringify(base.rule)
   const unit = options.targets.find((t) => t.code === rule.target)?.unit ?? '—'
   const lock = work.busy || !!work.outstanding
   const choices = options.inputs.filter((i) => i.label !== data.field.raw.label)
@@ -318,6 +319,13 @@ export function MappingForm(props: Props) {
             </div>
           </fieldset>
         </form>
+      )}
+      {outdated && (
+        <p role="status">
+          {zh
+            ? '本草稿基于较早规则。核对现行规则并保存新修订后重新试算。'
+            : 'This draft uses earlier rules. Check the active rules, save a new revision and run a new trial.'}
+        </p>
       )}
       {current && !dirty && !conflict && (
         <>

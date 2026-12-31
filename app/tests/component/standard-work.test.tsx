@@ -374,3 +374,73 @@ it.each(['unverified', 'changedTrial'] as const)('关联或试算待核时不能
   expect(screen.queryByRole('button', { name: '同意映射' })).toBeNull()
   expect(activity.sent).toBe(0)
 })
+
+it('发布断线时重新进原行，按号查到规则版后刷新失败仍保留追踪入口', async () => {
+  const verification = crypto.randomUUID()
+  let operation = ''
+  let sent = 0
+  let reads = 0
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init: RequestInit) => {
+      if (url.endsWith('/fields/' + row)) return Response.json(source)
+      if (url.endsWith('/choices/' + row))
+        return reads
+          ? new Response('', { status: 503 })
+          : Response.json({
+              ...choices,
+              can_draft: false,
+              revision: { current: draft, trial: success },
+            })
+      if (url.includes('/impact/'))
+        return Response.json({
+          ...scope,
+          review: review(verification),
+          can_review: false,
+          can_publish: true,
+        })
+      if (url.endsWith('/receipts/' + operation) && operation) {
+        reads++
+        expect(init.method).toBe('GET')
+        return Response.json({
+          ...review(operation),
+          kind: 'release',
+          reason: '已核对变更',
+          review: verification,
+          revision: 'statements-1#' + operation,
+        })
+      }
+      expect(url.endsWith('/releases')).toBe(true)
+      expect(init.method).toBe('POST')
+      sent++
+      const body = JSON.parse(String(init.body))
+      expect(body).toMatchObject({
+        draft: draftId,
+        trial: scope.trial,
+        scope: scope.scope,
+        review: verification,
+      })
+      operation = body.operation
+      throw new TypeError('lost')
+    }),
+  )
+  const screen1 = open()
+  fireEvent.click(await button('核对影响清单'))
+  const confirm = await button('发布并分批重算')
+  expect(confirm).toBeDisabled()
+  fireEvent.change(screen.getByLabelText('发布依据'), { target: { value: '已核对变更' } })
+  fireEvent.click(screen.getByLabelText('已核对复核号、通过的试算与全部影响范围'))
+  fireEvent.click(confirm)
+  expect(await screen.findByText(/未能确定/)).toBeVisible()
+  screen1.unmount()
+  open()
+  fireEvent.click(await button('按原号查回'))
+  expect(await screen.findByText(/最新草稿暂不可用/)).toBeVisible()
+  expect(screen.getByText(operation)).toBeVisible()
+  expect(screen.getByText('statements-1#' + operation)).toBeVisible()
+  expect(screen.getByRole('link', { name: '跟踪本次重算' })).toHaveAttribute(
+    'href',
+    '?tab=releases&publication=' + operation,
+  )
+  expect([sent, reads]).toEqual([1, 1])
+})
