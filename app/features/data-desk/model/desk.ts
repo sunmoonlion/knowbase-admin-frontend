@@ -6,7 +6,14 @@ export const areas = ['governance', 'supply'] as const
 export type Area = (typeof areas)[number]
 export const policy = { governance: base, supply: feed }
 export type View = 'mine' | 'available' | 'supervise'
-const identity = z.object({ actor: z.uuid(), name: z.string(), csrf: z.string().min(32) }).strict()
+const identity = z
+  .object({
+    areas: z.array(z.enum(areas)).max(2),
+    actor: z.uuid(),
+    name: z.string(),
+    csrf: z.string().min(32),
+  })
+  .strict()
 export type Identity = z.infer<typeof identity>
 export const parseIdentity = (raw: unknown) => identity.parse(raw)
 
@@ -21,7 +28,7 @@ const item = z
     due_at: date.nullable(),
     assigned: z.boolean(),
     label: z.string(),
-    kind: z.enum(['origin', 'job']),
+    kind: z.enum(['origin', 'job', 'quality']),
     action: z.enum(['claim', 'assign', 'detail']),
   })
   .strict()

@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { ChevronLeft, ChevronRight, Menu, Search, X } from 'lucide-react'
 import { LogoutButton } from '@/components/auth/logout-button'
 import { filterNavigationByRoles } from '@/lib/navigation'
+import { QualityPanel } from './quality-panel'
 import { OriginPanel } from './origin-panel'
 import { useDesk } from '../api/use-desk'
 import { areas, policy, type Identity, type View, type Row, type Area } from '../model/desk'
@@ -46,9 +47,11 @@ export function DataDesk({ locale, initial }: { locale: string; initial: Identit
       ? row.label
       : row.kind === 'origin'
         ? 'Check source evidence'
-        : row.area === 'supply'
-          ? 'Collection failure'
-          : 'Ingestion failure'
+        : row.kind === 'quality'
+          ? 'Reading quality review'
+          : row.area === 'supply'
+            ? 'Collection failure'
+            : 'Ingestion failure'
   const link = filterNavigationByRoles(
     desk.session.governance?.current ? [desk.session.governance.current] : [],
   )
@@ -94,13 +97,16 @@ export function DataDesk({ locale, initial }: { locale: string; initial: Identit
   const missing = areas.some(
     (a) => (desk.filter.area === 'all' || desk.filter.area === a) && desk.session[a] === null,
   )
-  const none = areas.every((a) => desk.session[a]?.assigned.length === 0)
+  const none = desk.user?.areas.length === 0
   const showManagement = areas.some((a) => desk.session[a]?.current?.endsWith('.supervisor'))
   const views: View[] = showManagement ? ['mine', 'available', 'supervise'] : ['mine', 'available']
   const alert = {
     changed: t('事项或岗位已变更，请重新核对。', 'Check the current item and role.'),
     saved: t('经办记录已保存。', 'Assignment recorded.'),
-    unknown: t('未收到确认，可按原操作号查回。', 'Delivery unknown. Retry the original operation.'),
+    unknown: t(
+      '未收到确认，可按原操作号查回。',
+      'No confirmation. Look up the original operation.',
+    ),
     expired: t('登录已失效。', 'Your session has expired.'),
   }
   const detail = desk.focus
@@ -234,12 +240,13 @@ export function DataDesk({ locale, initial }: { locale: string; initial: Identit
                   : t('选择岗位后查看待办。', 'Choose a role to see assigned work.')}
               </p>
             )}
-          {desk.feedback && (
+          {(desk.feedback || desk.receipt || desk.pending) && (
             <p role="status" className="text-sm">
-              {alert[desk.feedback]}{' '}
+              {desk.feedback && alert[desk.feedback]}{' '}
+              <span className="break-all">{desk.pending ?? desk.receipt}</span>
               {desk.retry && (
                 <button className={btn} onClick={desk.retry}>
-                  {t('按原号重查', 'Retry')}
+                  {t('按原号重查', 'Look up receipt')}
                 </button>
               )}
             </p>
@@ -351,7 +358,7 @@ export function DataDesk({ locale, initial }: { locale: string; initial: Identit
                       </div>
                       <button
                         className={row.action === 'claim' ? primary : btn}
-                        disabled={desk.busy}
+                        disabled={desk.busy || !!(desk.pending && row.action === 'claim')}
                         onClick={() =>
                           void desk.execute(
                             row.area,
@@ -430,6 +437,17 @@ export function DataDesk({ locale, initial }: { locale: string; initial: Identit
                     key={[desk.user.actor, detail.row.id, detail.row.revision].join('/')}
                     actor={desk.user.actor}
                     csrf={desk.user.csrf}
+                    id={detail.row.id}
+                    revision={detail.row.revision}
+                    zh={zh}
+                  />
+                )}
+              {detail.row.kind === 'quality' &&
+                detail.row.area === 'governance' &&
+                detail.row.action === 'detail' &&
+                desk.session.governance?.current === 'knowbase.intake' && (
+                  <QualityPanel
+                    actor={desk.user.actor}
                     id={detail.row.id}
                     revision={detail.row.revision}
                     zh={zh}

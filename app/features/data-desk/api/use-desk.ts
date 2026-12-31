@@ -1,5 +1,6 @@
 'use client'
 
+import { z } from 'zod'
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import {
   areas,
@@ -18,6 +19,22 @@ import { identity, send, Denied } from './desk'
 type Filter = { view: View; term: string; due: boolean; area: 'all' | Area }
 type Focus = { row: Row; data: Result }
 const size = 10
+const check = z.object({
+  area: z.enum(areas),
+  action: z.enum(['claim', 'assign']),
+  operation: z.uuid(),
+  case_id: z.uuid(),
+  revision: z.number().int().positive(),
+})
+type Pending = z.infer<typeof check>
+function saved(key: string) {
+  try {
+    const parsed = check.safeParse(JSON.parse(sessionStorage.getItem(key) ?? 'null'))
+    return parsed.success ? parsed.data : undefined
+  } catch {
+    return undefined
+  }
+}
 
 export function useDesk(initial: Identity) {
   const [user, setUser] = useState<Identity | null>(initial)
@@ -29,12 +46,9 @@ export function useDesk(initial: Identity) {
   const [busy, setBusy] = useState(false)
   const [waiting, setWaiting] = useState(true)
   const [feedback, setFeedback] = useState<'saved' | 'changed' | 'unknown' | 'expired' | null>(null)
-  const [retry, setRetry] = useState<{
-    area: Area
-    action: string
-    body: Record<string, unknown>
-    nonce: string
-  }>()
+  const key = 'data-case/' + initial.actor
+  const [retry, setRetry] = useState<Pending>()
+  const [receipt, setReceipt] = useState<string>()
   const serial = useRef(0)
   const invalidate = useCallback(() => {
     serial.current++
@@ -74,10 +88,22 @@ export function useDesk(initial: Identity) {
       window.location.reload()
       return
     }
+    const waitingFor = saved(key)
+    if (waitingFor && person.areas.includes(waitingFor.area)) {
+      setRetry(waitingFor)
+      setFeedback('unknown')
+    }
     setUser(person)
     let stale = false
     await Promise.all(
       areas.map(async (area) => {
+        if (!person.areas.includes(area)) {
+          setSession((old) => ({ ...old, [area]: undefined }))
+          setPages((old) => ({ ...old, [area]: undefined }))
+          setFocus((old) => (old?.row.area === area ? undefined : old))
+          setRetry((old) => (old?.area === area ? undefined : old))
+          return
+        }
         let active: Result | null = null,
           group: Result | null = null
         try {
@@ -86,7 +112,6 @@ export function useDesk(initial: Identity) {
           const changed = session[area] && session[area]?.nonce !== active.nonce
           if (changed) {
             setFocus((f) => (f?.row.area === area ? undefined : f))
-            setRetry((v) => (v?.area === area ? undefined : v))
             setTrail((t) => (t.length > 1 ? [{}] : t))
           }
           if (
@@ -185,15 +210,34 @@ export function useDesk(initial: Identity) {
 
   async function execute(area: Area, action: string, body: Record<string, unknown>, row?: Row) {
     const active = session[area]
-    if (!active || !user || locked.current) return
+    if (!active || !user || locked.current || !user.areas.includes(area)) return
+    const writes = action === 'claim' || action === 'assign'
+    const lookup = action === 'receipt'
+    if (writes && saved(key)) {
+      setFeedback('unknown')
+      return
+    }
     locked.current = true
     setBusy(true)
     setFeedback(null)
     const id = ++serial.current
-    const writes = action === 'claim' || action === 'assign'
     try {
+      if (writes) {
+        const pending = check.parse({ ...body, action, area })
+        sessionStorage.setItem(key, JSON.stringify(pending))
+        setRetry(pending)
+        setReceipt(undefined)
+      }
       const reply = await send(area, user.csrf, active, action, body)
       if (serial.current !== id) return
+      if (writes || lookup) {
+        if (reply.receipt !== body.operation || reply.revision !== Number(body.revision) + 1)
+          throw new Error('Unconfirmed receipt')
+        setReceipt(reply.receipt ?? undefined)
+        sessionStorage.removeItem(key)
+        setRetry(undefined)
+        setFeedback('saved')
+      }
       if (action === 'detail' && row) {
         setFocus({ row, data: reply })
         return
@@ -205,11 +249,9 @@ export function useDesk(initial: Identity) {
           localStorage.setItem('data-desk-change', crypto.randomUUID())
         } catch {}
       }
-      setRetry(undefined)
-      if (writes) setFeedback('saved')
       search({
         view:
-          action === 'claim'
+          action === 'claim' || (lookup && retry?.action === 'claim')
             ? 'mine'
             : action === 'select'
               ? reply.current?.endsWith('.supervisor')
@@ -221,12 +263,14 @@ export function useDesk(initial: Identity) {
       if (serial.current !== id) return
       setFocus(undefined)
       setPages((s) => ({ ...s, [area]: null }))
-      if (writes && (!(error instanceof Denied) || error.status >= 500)) {
-        setRetry({ area, action, body, nonce: active.nonce })
+      if (lookup || (writes && (!(error instanceof Denied) || error.status >= 500))) {
         setFeedback('unknown')
       } else {
         setFeedback('changed')
-        setRetry(undefined)
+        if (writes) {
+          sessionStorage.removeItem(key)
+          setRetry(undefined)
+        }
       }
     } finally {
       setBusy(false)
@@ -252,9 +296,16 @@ export function useDesk(initial: Identity) {
     search,
     execute,
     close: () => setFocus(undefined),
+    receipt,
+    pending: retry?.operation,
     retry:
-      retry && session[retry.area]?.nonce === retry.nonce
-        ? () => execute(retry.area, retry.action, retry.body)
+      retry && session[retry.area]?.current
+        ? () =>
+            execute(retry.area, 'receipt', {
+              operation: retry.operation,
+              case_id: retry.case_id,
+              revision: retry.revision,
+            })
         : undefined,
     next: () => search({}, [...trail, after]),
     previous: () => search({}, trail.slice(0, -1)),

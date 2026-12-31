@@ -1,0 +1,190 @@
+'use client'
+
+import { useQuery } from '@tanstack/react-query'
+import { z } from 'zod'
+import { readJson } from '@/lib/api/read-json'
+
+const assessment = z.object({
+  check: z.string(),
+  period_end: z.iso.date(),
+  consolidation: z.string(),
+  passed: z.boolean().nullable(),
+  diff: z.string().nullable(),
+  missing: z.array(z.string()),
+  issues: z.array(z.string()),
+  rows: z.record(z.string(), z.array(z.number().int().positive())),
+})
+const record = z.object({
+  case: z.uuid(),
+  revision: z.number().int(),
+  origin: z.string(),
+  version: z.number().int(),
+  kind: z.string(),
+  rule: z.string(),
+  rendition: z.number().int(),
+  public: z.boolean(),
+  failed: z.boolean(),
+  operation: z.uuid().nullable(),
+  handoff: z.uuid().nullable(),
+  checks: z.array(assessment),
+  evidence: z.array(
+    z.object({
+      code: z.string(),
+      value: z.string(),
+      currency: z.string(),
+      rule: z.string(),
+      row: z.number().int(),
+      label: z.string(),
+      raw: z.string().nullable(),
+      unit: z.string(),
+      source_currency: z.string(),
+      page: z.number().nullable(),
+      line: z.number().nullable(),
+    }),
+  ),
+})
+type Props = { actor: string; id: string; revision: number; zh: boolean }
+
+export function QualityPanel({ actor, id, revision, zh }: Props) {
+  const t = (cn: string, en: string) => (zh ? cn : en)
+  const query = useQuery({
+    queryKey: ['reading-quality', actor, id, revision],
+    gcTime: 0,
+    retry: false,
+    queryFn: async () => {
+      const data = await readJson(
+        record,
+        '/api/admin/v1/user-data/quality/cases/' + id + '?revision=' + revision,
+      )
+      if (
+        data.case !== id ||
+        data.revision !== revision ||
+        (!data.public && (data.checks.length || data.evidence.length))
+      )
+        throw new Error('Case mismatch')
+      return data
+    },
+  })
+  if (query.isFetching) return <p role="status">{t('正在复核领办权限…', 'Checking assignment…')}</p>
+  if (!query.isSuccess)
+    return (
+      <p role="alert">
+        {t('无法核对该项，请确认当前分派。', 'Unable to verify this assignment.')}{' '}
+        <button className="min-h-10 underline" onClick={() => void query.refetch()}>
+          {t('重查质检', 'Check again')}
+        </button>
+      </p>
+    )
+  const item = query.data
+  const names: Record<string, string> = {
+    disclosure: '公开披露',
+    upload: '本人上传',
+    collected: '采集来件',
+    text: '正文',
+    table: '表格',
+    pages: '按页文字',
+    currency: '币种不一致或缺失',
+    scope: '合并范围不符',
+    unit: '单位缺失或不符',
+    period: '时点不符',
+    source: '缺原值',
+    assets_equal_liabilities_plus_equity: '资产总计与负债、权益之和',
+    assets_equal_liabilities_and_equity: '资产总计与负债和所有者权益总计',
+    consolidated: '合并',
+    parent: '母公司',
+  }
+  const name = (k: string) => (zh ? (names[k] ?? k) : k.replaceAll('_', ' '))
+  return (
+    <section
+      aria-label={t('读法质检依据', 'Reading checks')}
+      className="space-y-3 rounded-md border p-3 text-sm wrap-anywhere"
+    >
+      <h3 className="font-semibold">
+        {name(item.origin)} · {t('内容版本', 'Version')} {item.version} · {name(item.kind)} v
+        {item.rendition}
+      </h3>
+      <p>
+        {t('加工规则', 'Processor')} {item.rule}
+      </p>
+      {item.operation && (
+        <p>
+          {t('加工操作号', 'Reading operation')} {item.operation}
+        </p>
+      )}
+      {item.handoff && (
+        <p>
+          {t('交接号', 'Handoff')} {item.handoff}
+        </p>
+      )}
+      {item.failed && (
+        <p>{t('此项加工失败，须核对原尝试。', 'Reading failed. Check the original attempt.')}</p>
+      )}
+      {!item.public ? (
+        <p>
+          {t(
+            '领办不授予私有原文或数值的查阅权。',
+            'Private content and figures require separate access.',
+          )}
+        </p>
+      ) : (
+        !item.failed &&
+        !item.checks.length && <p>{t('原检查缺少核验依据。', 'Original checks lack evidence.')}</p>
+      )}
+      {item.checks.map((c) => (
+        <div
+          className="space-y-1 border-t pt-2"
+          key={[c.check, c.period_end, c.consolidation].join('/')}
+        >
+          <h4>
+            {c.period_end} · {name(c.consolidation)} · {name(c.check)}
+          </h4>
+          <p>
+            {c.passed === null
+              ? t('未能核验', 'Unverified')
+              : c.passed
+                ? t('通过', 'Passed')
+                : t('不平衡', 'Failed')}
+            {c.diff !== null && ' · ' + t('差额', 'Difference') + ' ' + c.diff}
+          </p>
+          {c.missing.length > 0 && (
+            <p>
+              {t('缺少字段', 'Missing fields')} {c.missing.join(' / ')}
+            </p>
+          )}
+          {c.issues.length > 0 && <p>{c.issues.map(name).join(' / ')}</p>}
+          <p>
+            {Object.entries(c.rows)
+              .map(
+                ([code, rows]) =>
+                  code + ' · ' + t('原样序号', 'Source rows') + ' ' + rows.join(', '),
+              )
+              .join(' / ')}
+          </p>
+        </div>
+      ))}
+      {item.evidence.length > 0 && (
+        <details>
+          <summary className="cursor-pointer py-2">
+            {t('核对原值与标准值', 'Compare source and standard values')}
+          </summary>
+          {item.evidence.map((e) => (
+            <div key={e.code + '/' + e.row} className="space-y-1 border-t py-2">
+              <p>
+                #{e.row} · {e.label} · {e.raw ?? t('缺值', 'Missing')} {e.source_currency} {e.unit}
+              </p>
+              <p>
+                {e.code} · {e.value} {e.currency} · {e.rule}
+              </p>
+              <p>
+                {e.page && t('页码 ', 'Page ') + e.page} {e.line && t('行号 ', 'Line ') + e.line}
+              </p>
+            </div>
+          ))}
+        </details>
+      )}
+      <button className="min-h-10 underline" onClick={() => void query.refetch()}>
+        {t('重查质检', 'Check again')}
+      </button>
+    </section>
+  )
+}
