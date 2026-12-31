@@ -1,6 +1,7 @@
 import { rolesForPage } from './staff-access'
 import {
   BookA,
+  TableProperties,
   Gauge,
   BookOpen,
   HardDrive,
@@ -17,6 +18,7 @@ export type AdminNavigationItem = {
     | 'settings'
     | 'knowledgeIngestions'
     | 'userDataUsage'
+    | 'userDataStandards'
     | 'userDataVocabulary'
     | 'userDataMaterials'
   icon: LucideIcon
@@ -47,6 +49,13 @@ export const adminNavigation: readonly AdminNavigationItem[] = [
     labelKey: 'userDataUsage',
     icon: HardDrive,
     requiredRoles: rolesForPage('user-data-usage'),
+  },
+  {
+    key: 'user-data-standards',
+    path: '/user-data/standards',
+    labelKey: 'userDataStandards',
+    icon: TableProperties,
+    requiredRoles: rolesForPage('user-data-standards'),
   },
   {
     key: 'user-data-vocabulary',

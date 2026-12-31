@@ -13,6 +13,7 @@ import { areas, policy, type Identity, type View, type Row, type Area } from '..
 const navTitles: Record<string, string[]> = {
   'knowledge-ingestions': ['入库与质检', 'Ingestion'],
   'user-data-usage': ['授权与使用', 'Usage'],
+  'user-data-standards': ['标准化管理', 'Standardization'],
   'user-data-vocabulary': ['词表与分类', 'Vocabulary'],
   'user-data-materials': ['资料管理', 'Materials'],
   settings: ['界面设置', 'Settings'],
