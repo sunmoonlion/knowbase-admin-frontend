@@ -2,6 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query'
 import { z } from 'zod'
+import { ReadingRetry } from './reading-retry'
 import { readJson } from '@/lib/api/read-json'
 
 const assessment = z.object({
@@ -24,6 +25,7 @@ const record = z.object({
   rendition: z.number().int(),
   public: z.boolean(),
   failed: z.boolean(),
+  retryable: z.boolean(),
   operation: z.uuid().nullable(),
   handoff: z.uuid().nullable(),
   checks: z.array(assessment),
@@ -43,9 +45,9 @@ const record = z.object({
     }),
   ),
 })
-type Props = { actor: string; id: string; revision: number; zh: boolean }
+type Props = { csrf: string; actor: string; id: string; revision: number; zh: boolean }
 
-export function QualityPanel({ actor, id, revision, zh }: Props) {
+export function QualityPanel({ csrf, actor, id, revision, zh }: Props) {
   const t = (cn: string, en: string) => (zh ? cn : en)
   const query = useQuery({
     queryKey: ['reading-quality', actor, id, revision],
@@ -182,9 +184,22 @@ export function QualityPanel({ actor, id, revision, zh }: Props) {
           ))}
         </details>
       )}
-      <button className="min-h-10 underline" onClick={() => void query.refetch()}>
-        {t('重查质检', 'Check again')}
-      </button>
+      {item.failed && item.retryable && item.operation && (
+        <ReadingRetry actor={actor} zh={zh} target={{ ...item, operation: item.operation, csrf }} />
+      )}
+      {item.failed && !item.retryable && (
+        <p>
+          {t(
+            '该失败项当前不可补做，请核对原授权及最新尝试。',
+            'Check the current permission and last attempt before retrying.',
+          )}
+        </p>
+      )}
+      {!item.retryable && (
+        <button className="min-h-10 underline" onClick={() => void query.refetch()}>
+          {t('重查质检', 'Check again')}
+        </button>
+      )}
     </section>
   )
 }

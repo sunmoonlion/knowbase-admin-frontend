@@ -38,6 +38,7 @@ const caseData = {
   rendition: 1,
   public: false,
   failed: false,
+  retryable: false,
   operation,
   handoff: null,
   checks: [],
@@ -46,7 +47,7 @@ const caseData = {
 const panel = () =>
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <QualityPanel id={id} actor={actor} revision={2} zh />
+      <QualityPanel csrf={csrf} id={id} actor={actor} revision={2} zh />
     </QueryClientProvider>,
   )
 
@@ -112,4 +113,99 @@ it('不显示异号的证据', async () => {
   panel()
   await screen.findByRole('alert')
   expect(screen.queryByText(new RegExp(operation))).toBeNull()
+})
+
+const queued = crypto.randomUUID()
+const failedCase = { ...caseData, failed: true, retryable: true }
+const response = (decision: string) =>
+  Response.json({
+    case: id,
+    revision: 3,
+    operation: decision,
+    failed: operation,
+    queued,
+    version: 1,
+    rule: caseData.rule,
+    kind: 'table',
+    at: '2026-12-31T08:00:00Z',
+    status: 'queued',
+  })
+async function submitRetry() {
+  await screen.findByText('补做读法')
+  fireEvent.click(screen.getByText('补做读法'))
+  fireEvent.change(screen.getByLabelText('证据位置'), { target: { value: '原失败凭据' } })
+  fireEvent.change(screen.getByLabelText('补做理由'), { target: { value: '已核版本' } })
+  fireEvent.click(screen.getByText('确认仅补做此项'))
+}
+
+it('补做丢回包只按决定号查回，刷新故障保留回执，撤岗清除', async () => {
+  let decision = '',
+    writes = 0,
+    reads = 0
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith('/retry')) {
+        const action = JSON.parse(String(init?.body))
+        writes++
+        expect(action).toMatchObject({
+          failed: operation,
+          kind: 'table',
+          rule: caseData.rule,
+          revision: 2,
+          version: 1,
+          reason: '已核版本',
+          location: '原失败凭据',
+        })
+        decision = action.operation
+        throw new TypeError('lost')
+      }
+      if (url.includes('/retries/')) {
+        expect(url.endsWith('/' + decision)).toBe(true)
+        reads++
+        return reads === 1
+          ? response(decision)
+          : new Response('', { status: reads === 2 ? 503 : 403 })
+      }
+      return Response.json(failedCase)
+    }),
+  )
+  const view = panel()
+  await submitRetry()
+  await screen.findByText(/结果待核/)
+  view.unmount()
+  panel()
+  const check = await screen.findByText('查回补做回执')
+  expect((screen.getByLabelText('补做决定号') as HTMLInputElement).value).toBe(decision)
+  fireEvent.click(check)
+  await screen.findByText(/补做已受理/)
+  fireEvent.click(screen.getByText('查看补做进度'))
+  await screen.findByRole('alert')
+  expect(screen.getByText(new RegExp(queued))).toBeTruthy()
+  expect(screen.getByText(new RegExp(decision))).toBeTruthy()
+  fireEvent.click(screen.getByText('查看补做进度'))
+  await waitFor(() => expect(screen.queryByText(new RegExp(queued))).toBeNull())
+  expect([writes, reads]).toEqual([1, 3])
+})
+
+it.each([200, 409])('明确受理或拒绝后不重发 %i', async (status) => {
+  let writes = 0
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith('/retry')) {
+        writes++
+        const action = JSON.parse(String(init?.body))
+        return status === 200
+          ? response(action.operation)
+          : Response.json({ code: 'reading_changed' }, { status })
+      }
+      return Response.json(failedCase)
+    }),
+  )
+  panel()
+  await submitRetry()
+  await screen.findByText(status === 200 ? /补做已受理/ : /未受理/)
+  expect(writes).toBe(1)
+  expect(sessionStorage.length).toBe(0)
 })

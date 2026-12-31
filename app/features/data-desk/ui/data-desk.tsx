@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { ChevronLeft, ChevronRight, Menu, Search, X } from 'lucide-react'
 import { LogoutButton } from '@/components/auth/logout-button'
 import { filterNavigationByRoles } from '@/lib/navigation'
+import { ReadingRetry } from './reading-retry'
 import { QualityPanel } from './quality-panel'
 import { OriginPanel } from './origin-panel'
 import { useDesk } from '../api/use-desk'
@@ -259,6 +260,9 @@ export function DataDesk({ locale, initial }: { locale: string; initial: Identit
               zh={zh}
             />
           )}
+          {!detail && desk.session.governance?.current === 'knowbase.intake' && (
+            <ReadingRetry key={desk.user.actor} actor={desk.user.actor} zh={zh} />
+          )}
           {selected && !detail && (
             <>
               <div className="flex flex-wrap items-center gap-2">
@@ -447,6 +451,8 @@ export function DataDesk({ locale, initial }: { locale: string; initial: Identit
                 detail.row.action === 'detail' &&
                 desk.session.governance?.current === 'knowbase.intake' && (
                   <QualityPanel
+                    key={[desk.user.actor, detail.row.id, detail.row.revision].join('/')}
+                    csrf={desk.user.csrf}
                     actor={desk.user.actor}
                     id={detail.row.id}
                     revision={detail.row.revision}
