@@ -135,7 +135,7 @@ test('server authorization denies a directly entered route that the role cannot 
       sameSite: 'Lax',
     },
   ])
-  await page.goto('/en/knowledge/ingestions')
+  await page.goto('/en/knowledge/reading-indexes')
   await expect(page).toHaveURL(/\/en\/forbidden$/)
   await expect(page.getByRole('heading', { name: 'Access denied' })).toBeVisible()
 })
@@ -151,7 +151,7 @@ test('unassigned account cannot render business content', async ({ context, page
       sameSite: 'Lax',
     },
   ])
-  await page.goto('/en/knowledge/ingestions')
+  await page.goto('/en/knowledge/reading-indexes')
   await expect(page.getByText('No assignments.', { exact: false })).toBeVisible()
   await expect(page.locator('.admin-sidebar')).toHaveCount(0)
 })

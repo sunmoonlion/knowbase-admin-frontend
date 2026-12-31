@@ -16,7 +16,8 @@ export type AdminNavigationItem = {
   labelKey:
     | 'dashboard'
     | 'settings'
-    | 'knowledgeIngestions'
+    | 'readingIndexes'
+    | 'knowledgeDiagnostics'
     | 'userDataUsage'
     | 'userDataStandards'
     | 'userDataVocabulary'
@@ -36,11 +37,18 @@ export const adminNavigation: readonly AdminNavigationItem[] = [
   },
 
   {
-    key: 'knowledge-ingestions',
-    path: '/knowledge/ingestions',
-    labelKey: 'knowledgeIngestions',
+    key: 'reading-indexes',
+    path: '/knowledge/reading-indexes',
+    labelKey: 'readingIndexes',
     icon: BookOpen,
-    requiredRoles: rolesForPage('knowledge-ingestions'),
+    requiredRoles: rolesForPage('reading-indexes'),
+  },
+  {
+    key: 'knowledge-diagnostics',
+    path: '/knowledge/diagnostics',
+    labelKey: 'knowledgeDiagnostics',
+    icon: Gauge,
+    requiredRoles: rolesForPage('knowledge-diagnostics'),
   },
   // 用户资料：用量、词表、被禁用资料的处理（SDD 0044 第四节）
   {

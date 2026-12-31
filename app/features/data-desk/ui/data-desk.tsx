@@ -4,6 +4,7 @@ import { Fragment, useState } from 'react'
 import { ChevronLeft, ChevronRight, Menu, Search, X } from 'lucide-react'
 import { LogoutButton } from '@/components/auth/logout-button'
 import { filterNavigationByRoles } from '@/lib/navigation'
+import { ReadingIndexes } from './reading-indexes'
 import { ReadingDecision } from './reading-decision'
 import { QualityPanel } from './quality-panel'
 import { OriginPanel } from './origin-panel'
@@ -20,7 +21,8 @@ import {
 } from '../model/desk'
 
 const navTitles: Record<string, string[]> = {
-  'knowledge-ingestions': ['入库与质检', 'Ingestion'],
+  'knowledge-diagnostics': ['取证服务检查', 'Evidence service'],
+  'reading-indexes': ['正文索引', 'Text indexes'],
   'user-data-usage': ['授权与使用', 'Usage'],
   'user-data-standards': ['标准化管理', 'Standardization'],
   'user-data-vocabulary': ['词表与分类', 'Vocabulary'],
@@ -66,7 +68,7 @@ export function DataDesk({ locale, initial }: { locale: string; initial: Identit
             ? 'Source returned for review'
             : row.area === 'supply'
               ? 'Collection failure'
-              : 'Ingestion failure'
+              : 'Text index failure'
   const link = filterNavigationByRoles(
     desk.session.governance?.current ? [desk.session.governance.current] : [],
   )
@@ -473,11 +475,25 @@ export function DataDesk({ locale, initial }: { locale: string; initial: Identit
                 desk.session.supply?.current === 'knowfeed.collect_ops' && (
                   <SourceEvidence data={detail.data.source_review} zh={zh} />
                 )}
-              {detail.row.kind === 'job' && detail.data.source_id && (
-                <p className="text-sm break-all">
-                  {t('原作业号', 'Source job')} {detail.data.source_id}
-                </p>
-              )}
+              {detail.row.kind === 'job' &&
+                detail.row.area === 'governance' &&
+                detail.row.action === 'detail' &&
+                desk.session.governance?.current === 'knowbase.intake' && (
+                  <ReadingIndexes
+                    key={desk.user.actor + '/' + detail.row.id + '/' + detail.row.revision}
+                    actor={desk.user.actor}
+                    csrf={desk.user.csrf}
+                    zh={zh}
+                    caseId={detail.row.id}
+                  />
+                )}
+              {detail.row.kind === 'job' &&
+                detail.row.area === 'supply' &&
+                detail.data.source_id && (
+                  <p className="text-sm break-all">
+                    {t('原作业号', 'Source job')} {detail.data.source_id}
+                  </p>
+                )}
               {detail.row.action === 'assign' &&
                 (detail.data.candidates.length === 0 ? (
                   <p>{t('暂无在岗且可接手的人员。', 'No eligible operators online.')}</p>

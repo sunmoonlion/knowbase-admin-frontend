@@ -50,7 +50,8 @@
     "home": "Home",
     "dashboard": "Governance console",
     "settings": "Settings",
-    "knowledgeIngestions": "Knowledge ingestions",
+    "knowledgeDiagnostics": "Evidence service",
+    "readingIndexes": "Text indexes",
     "mainNavigation": "Administration navigation",
     "breadcrumb": "Breadcrumb",
     "openTabs": "Open pages",
@@ -76,9 +77,10 @@
     "language": "Language",
     "fullscreen": "Toggle fullscreen"
   },
-  "KnowledgeIngestions": {
-    "title": "Knowledge ingestions",
-    "description": "Knowbase Admin Dataset/Ingestion control surface (minimal shell)"
+  "ReadingIndexes": {
+    "title": "Text indexes",
+    "description": "Check each text version for web search and evidence retrieval. Retry a confirmed failure or check the original operation.",
+    "diagnostics": "Evidence index diagnostics"
   },
   "userData": {
     "pages": {

@@ -50,7 +50,8 @@
     "home": "首页",
     "dashboard": "治理控制台",
     "settings": "设置",
-    "knowledgeIngestions": "知识入库",
+    "knowledgeDiagnostics": "取证服务检查",
+    "readingIndexes": "正文索引",
     "mainNavigation": "管理端导航",
     "breadcrumb": "面包屑",
     "openTabs": "已打开页面",
@@ -76,9 +77,10 @@
     "language": "语言",
     "fullscreen": "切换全屏"
   },
-  "KnowledgeIngestions": {
-    "title": "知识入库",
-    "description": "Knowbase Admin Dataset/Ingestion 控制台（最小域壳）"
+  "ReadingIndexes": {
+    "title": "正文索引",
+    "description": "按正文版本查看网页全文与模型取证进度。失败只补本项，结果不明时按原号查证。",
+    "diagnostics": "取证索引服务检查"
   },
   "userData": {
     "pages": {
