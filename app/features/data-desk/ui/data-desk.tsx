@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { ChevronLeft, ChevronRight, Menu, Search, X } from 'lucide-react'
 import { LogoutButton } from '@/components/auth/logout-button'
 import { filterNavigationByRoles } from '@/lib/navigation'
+import { OriginPanel } from './origin-panel'
 import { useDesk } from '../api/use-desk'
 import { areas, policy, type Identity, type View, type Row, type Area } from '../model/desk'
 
@@ -41,7 +42,13 @@ export function DataDesk({ locale, initial }: { locale: string; initial: Identit
       ? new Date(value).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' })
       : t('未设期限', 'No deadline')
   const title = (row: Row) =>
-    zh ? row.label : row.area === 'supply' ? 'Collection failure' : 'Ingestion failure'
+    zh
+      ? row.label
+      : row.kind === 'origin'
+        ? 'Check source evidence'
+        : row.area === 'supply'
+          ? 'Collection failure'
+          : 'Ingestion failure'
   const link = filterNavigationByRoles(
     desk.session.governance?.current ? [desk.session.governance.current] : [],
   )
@@ -237,6 +244,14 @@ export function DataDesk({ locale, initial }: { locale: string; initial: Identit
               )}
             </p>
           )}
+          {!detail && desk.session.governance?.current === 'knowbase.intake' && (
+            <OriginPanel
+              key={desk.user.actor}
+              actor={desk.user.actor}
+              csrf={desk.user.csrf}
+              zh={zh}
+            />
+          )}
           {selected && !detail && (
             <>
               <div className="flex flex-wrap items-center gap-2">
@@ -407,7 +422,20 @@ export function DataDesk({ locale, initial }: { locale: string; initial: Identit
                 {label(detail.row.area)} · {detail.row.id} · {t('修订', 'Revision')}{' '}
                 {detail.row.revision} · {time(detail.row.due_at)}
               </p>
-              {detail.data.source_id && (
+              {detail.row.kind === 'origin' &&
+                detail.row.area === 'governance' &&
+                detail.row.action === 'detail' &&
+                desk.session.governance?.current === 'knowbase.intake' && (
+                  <OriginPanel
+                    key={[desk.user.actor, detail.row.id, detail.row.revision].join('/')}
+                    actor={desk.user.actor}
+                    csrf={desk.user.csrf}
+                    id={detail.row.id}
+                    revision={detail.row.revision}
+                    zh={zh}
+                  />
+                )}
+              {detail.row.kind === 'job' && detail.data.source_id && (
                 <p className="text-sm break-all">
                   {t('原作业号', 'Source job')} {detail.data.source_id}
                 </p>

@@ -17,6 +17,7 @@ function response(area: Area, ids: number[]) {
       id: uuid(n),
       duty: role,
       label: '作业异常',
+      kind: 'job',
       received_at: received,
       due_at: null,
       assigned: false,

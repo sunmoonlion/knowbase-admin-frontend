@@ -46,6 +46,18 @@
     "get_ingestion": [
       "knowbase.intake"
     ],
+    "origin_case": [
+      "knowbase.intake"
+    ],
+    "origin_preview": [
+      "knowbase.intake"
+    ],
+    "origin_decide": [
+      "knowbase.intake"
+    ],
+    "origin_receipt": [
+      "knowbase.intake"
+    ],
     "disable": [
       "knowbase.restrict"
     ],
@@ -141,5 +153,5 @@
       "knowbase.erase"
     ]
   },
-  "version": "dfba0baa5c6bcd7cac3bbfd109861afac1d0301b9084afd17ea2579aee15910c"
+  "version": "db75f32652dfe0bf4df128c5a4461424d78f023fbd9f138cfb3c72dbe1a67bdb"
 }

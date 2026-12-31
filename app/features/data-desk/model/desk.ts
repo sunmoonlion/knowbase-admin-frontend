@@ -21,6 +21,7 @@ const item = z
     due_at: date.nullable(),
     assigned: z.boolean(),
     label: z.string(),
+    kind: z.enum(['origin', 'job']),
     action: z.enum(['claim', 'assign', 'detail']),
   })
   .strict()
