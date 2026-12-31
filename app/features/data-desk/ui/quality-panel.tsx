@@ -2,7 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query'
 import { z } from 'zod'
-import { ReadingRetry } from './reading-retry'
+import { ReadingDecision } from './reading-decision'
 import { readJson } from '@/lib/api/read-json'
 
 const assessment = z.object({
@@ -15,19 +15,7 @@ const assessment = z.object({
   issues: z.array(z.string()),
   rows: z.record(z.string(), z.array(z.number().int().positive())),
 })
-const record = z.object({
-  case: z.uuid(),
-  revision: z.number().int(),
-  origin: z.string(),
-  version: z.number().int(),
-  kind: z.string(),
-  rule: z.string(),
-  rendition: z.number().int(),
-  public: z.boolean(),
-  failed: z.boolean(),
-  retryable: z.boolean(),
-  operation: z.uuid().nullable(),
-  handoff: z.uuid().nullable(),
+const evidence = z.object({
   checks: z.array(assessment),
   evidence: z.array(
     z.object({
@@ -45,6 +33,32 @@ const record = z.object({
     }),
   ),
 })
+
+const record = evidence.extend({
+  fields: z.array(z.string().min(1)).nonempty(),
+  snapshot: z.string().regex(/^[0-9a-f]{64}$/),
+  demands: z.array(z.uuid()),
+  candidate: evidence
+    .extend({
+      operation: z.uuid(),
+      rendition: z.number().int().positive(),
+      rule: z.string(),
+      verified: z.boolean(),
+    })
+    .nullable(),
+  case: z.uuid(),
+  revision: z.number().int(),
+  origin: z.string(),
+  version: z.number().int(),
+  kind: z.enum(['text', 'pages', 'table']),
+  rule: z.string(),
+  rendition: z.number().int(),
+  public: z.boolean(),
+  failed: z.boolean(),
+  retryable: z.boolean(),
+  operation: z.uuid().nullable(),
+  handoff: z.uuid().nullable(),
+})
 type Props = { csrf: string; actor: string; id: string; revision: number; zh: boolean }
 
 export function QualityPanel({ csrf, actor, id, revision, zh }: Props) {
@@ -61,7 +75,12 @@ export function QualityPanel({ csrf, actor, id, revision, zh }: Props) {
       if (
         data.case !== id ||
         data.revision !== revision ||
-        (!data.public && (data.checks.length || data.evidence.length))
+        (data.retryable && (!data.failed || data.candidate)) ||
+        (data.candidate &&
+          (data.candidate.rendition <= data.rendition ||
+            data.candidate.operation === data.operation)) ||
+        (!data.public &&
+          [data, data.candidate].some((e) => e && (e.checks.length || e.evidence.length)))
       )
         throw new Error('Case mismatch')
       return data
@@ -96,6 +115,62 @@ export function QualityPanel({ csrf, actor, id, revision, zh }: Props) {
     parent: '母公司',
   }
   const name = (k: string) => (zh ? (names[k] ?? k) : k.replaceAll('_', ' '))
+  const show = (source: z.infer<typeof evidence>) => (
+    <>
+      {source.checks.map((c) => (
+        <div
+          className="space-y-1 border-t pt-2"
+          key={[c.check, c.period_end, c.consolidation].join('/')}
+        >
+          <h4>
+            {c.period_end} · {name(c.consolidation)} · {name(c.check)}
+          </h4>
+          <p>
+            {c.passed === null
+              ? t('未能核验', 'Unverified')
+              : c.passed
+                ? t('通过', 'Passed')
+                : t('不平衡', 'Failed')}
+            {c.diff !== null && ' · ' + t('差额', 'Difference') + ' ' + c.diff}
+          </p>
+          {c.missing.length > 0 && (
+            <p>
+              {t('缺少字段', 'Missing fields')} {c.missing.join(' / ')}
+            </p>
+          )}
+          {c.issues.length > 0 && <p>{c.issues.map(name).join(' / ')}</p>}
+          <p>
+            {Object.entries(c.rows)
+              .map(
+                ([code, rows]) =>
+                  code + ' · ' + t('原样序号', 'Source rows') + ' ' + rows.join(', '),
+              )
+              .join(' / ')}
+          </p>
+        </div>
+      ))}
+      {source.evidence.length > 0 && (
+        <details>
+          <summary className="cursor-pointer py-2">
+            {t('核对原值与标准值', 'Compare source and standard values')}
+          </summary>
+          {source.evidence.map((e) => (
+            <div key={e.code + '/' + e.row} className="space-y-1 border-t py-2">
+              <p>
+                #{e.row} · {e.label} · {e.raw ?? t('缺值', 'Missing')} {e.source_currency} {e.unit}
+              </p>
+              <p>
+                {e.code} · {e.value} {e.currency} · {e.rule}
+              </p>
+              <p>
+                {e.page && t('页码 ', 'Page ') + e.page} {e.line && t('行号 ', 'Line ') + e.line}
+              </p>
+            </div>
+          ))}
+        </details>
+      )}
+    </>
+  )
   return (
     <section
       aria-label={t('读法质检依据', 'Reading checks')}
@@ -132,62 +207,36 @@ export function QualityPanel({ csrf, actor, id, revision, zh }: Props) {
         !item.failed &&
         !item.checks.length && <p>{t('原检查缺少核验依据。', 'Original checks lack evidence.')}</p>
       )}
-      {item.checks.map((c) => (
-        <div
-          className="space-y-1 border-t pt-2"
-          key={[c.check, c.period_end, c.consolidation].join('/')}
-        >
-          <h4>
-            {c.period_end} · {name(c.consolidation)} · {name(c.check)}
+      {item.demands.length > 0 && (
+        <p>
+          {t('受影响的需求', 'Affected requests')} {item.demands.join(' · ')}
+        </p>
+      )}
+      {show(item)}
+      {item.candidate && (
+        <div className="space-y-2 border-t pt-3">
+          <h4 className="font-semibold">
+            {t('候选读法', 'Candidate reading')} v{item.candidate.rendition} · {item.candidate.rule}
           </h4>
           <p>
-            {c.passed === null
-              ? t('未能核验', 'Unverified')
-              : c.passed
-                ? t('通过', 'Passed')
-                : t('不平衡', 'Failed')}
-            {c.diff !== null && ' · ' + t('差额', 'Difference') + ' ' + c.diff}
+            {t('加工操作号', 'Reading operation')} {item.candidate.operation}
           </p>
-          {c.missing.length > 0 && (
-            <p>
-              {t('缺少字段', 'Missing fields')} {c.missing.join(' / ')}
-            </p>
-          )}
-          {c.issues.length > 0 && <p>{c.issues.map(name).join(' / ')}</p>}
+          {show(item.candidate)}
           <p>
-            {Object.entries(c.rows)
-              .map(
-                ([code, rows]) =>
-                  code + ' · ' + t('原样序号', 'Source rows') + ' ' + rows.join(', '),
-              )
-              .join(' / ')}
+            {item.candidate.verified
+              ? t('必要检查已通过', 'Required checks passed')
+              : t('候选读法未通过必要检查。', 'The candidate did not pass the required checks.')}
           </p>
         </div>
-      ))}
-      {item.evidence.length > 0 && (
-        <details>
-          <summary className="cursor-pointer py-2">
-            {t('核对原值与标准值', 'Compare source and standard values')}
-          </summary>
-          {item.evidence.map((e) => (
-            <div key={e.code + '/' + e.row} className="space-y-1 border-t py-2">
-              <p>
-                #{e.row} · {e.label} · {e.raw ?? t('缺值', 'Missing')} {e.source_currency} {e.unit}
-              </p>
-              <p>
-                {e.code} · {e.value} {e.currency} · {e.rule}
-              </p>
-              <p>
-                {e.page && t('页码 ', 'Page ') + e.page} {e.line && t('行号 ', 'Line ') + e.line}
-              </p>
-            </div>
-          ))}
-        </details>
       )}
-      {item.failed && item.retryable && item.operation && (
-        <ReadingRetry actor={actor} zh={zh} target={{ ...item, operation: item.operation, csrf }} />
+      {item.operation && (item.retryable || item.candidate?.verified) && (
+        <ReadingDecision
+          actor={actor}
+          zh={zh}
+          target={{ ...item, operation: item.operation, csrf }}
+        />
       )}
-      {item.failed && !item.retryable && (
+      {item.failed && !item.retryable && !item.candidate && (
         <p>
           {t(
             '该失败项当前不可补做，请核对原授权及最新尝试。',

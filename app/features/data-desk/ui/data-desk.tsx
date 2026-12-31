@@ -1,10 +1,10 @@
 'use client'
 
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { ChevronLeft, ChevronRight, Menu, Search, X } from 'lucide-react'
 import { LogoutButton } from '@/components/auth/logout-button'
 import { filterNavigationByRoles } from '@/lib/navigation'
-import { ReadingRetry } from './reading-retry'
+import { ReadingDecision } from './reading-decision'
 import { QualityPanel } from './quality-panel'
 import { OriginPanel } from './origin-panel'
 import { useDesk } from '../api/use-desk'
@@ -254,15 +254,10 @@ export function DataDesk({ locale, initial }: { locale: string; initial: Identit
             </p>
           )}
           {!detail && desk.session.governance?.current === 'knowbase.intake' && (
-            <OriginPanel
-              key={desk.user.actor}
-              actor={desk.user.actor}
-              csrf={desk.user.csrf}
-              zh={zh}
-            />
-          )}
-          {!detail && desk.session.governance?.current === 'knowbase.intake' && (
-            <ReadingRetry key={desk.user.actor} actor={desk.user.actor} zh={zh} />
+            <Fragment key={desk.user.actor}>
+              <OriginPanel actor={desk.user.actor} csrf={desk.user.csrf} zh={zh} />
+              <ReadingDecision actor={desk.user.actor} zh={zh} />
+            </Fragment>
           )}
           {selected && !detail && (
             <>

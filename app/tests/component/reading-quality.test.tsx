@@ -1,9 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
+import { DataDesk } from '@/features/data-desk/ui/data-desk'
 import { QualityPanel } from '@/features/data-desk/ui/quality-panel'
 import { useDesk } from '@/features/data-desk/api/use-desk'
 import { policy, type Identity } from '@/features/data-desk/model/desk'
+
+vi.mock('next/navigation', () => ({ useRouter: () => ({}) }))
 
 const id = crypto.randomUUID(),
   actor = crypto.randomUUID(),
@@ -39,6 +42,10 @@ const caseData = {
   public: false,
   failed: false,
   retryable: false,
+  demands: [],
+  fields: ['table'],
+  candidate: null,
+  snapshot: 'a'.repeat(64),
   operation,
   handoff: null,
   checks: [],
@@ -92,6 +99,22 @@ it('接单后断线只查原操作，单岗不请求供给，刷新失败保留�
   expect(domains).not.toContain('supply')
   await waitFor(() => expect(result.current.receipt).toBe(operation))
 })
+it('切换待办队列后两种查回各保留一个入口', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => Response.json(url.endsWith('/entry') ? login : state)),
+  )
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <DataDesk initial={login} locale="zh-CN" />
+    </QueryClientProvider>,
+  )
+  const select = await screen.findByText('可领取')
+  fireEvent.click(select)
+  await waitFor(() => expect(screen.getAllByText('查回质检决定')).toHaveLength(1))
+  expect(screen.getAllByText('查回出处核对结果')).toHaveLength(1)
+})
+
 it('只见采集项办理信息，重查撤权后清除原详情', async () => {
   let allowed = true
   vi.stubGlobal(
@@ -160,7 +183,7 @@ it('补做丢回包只按决定号查回，刷新故障保留回执，撤岗清�
         decision = action.operation
         throw new TypeError('lost')
       }
-      if (url.includes('/retries/')) {
+      if (url.includes('/decisions/')) {
         expect(url.endsWith('/' + decision)).toBe(true)
         reads++
         return reads === 1
@@ -175,8 +198,8 @@ it('补做丢回包只按决定号查回，刷新故障保留回执，撤岗清�
   await screen.findByText(/结果待核/)
   view.unmount()
   panel()
-  const check = await screen.findByText('查回补做回执')
-  expect((screen.getByLabelText('补做决定号') as HTMLInputElement).value).toBe(decision)
+  const check = await screen.findByText('查回质检回执')
+  expect((screen.getByLabelText('质检决定号') as HTMLInputElement).value).toBe(decision)
   fireEvent.click(check)
   await screen.findByText(/补做已受理/)
   fireEvent.click(screen.getByText('查看补做进度'))
@@ -208,4 +231,117 @@ it.each([200, 409])('明确受理或拒绝后不重发 %i', async (status) => {
   await screen.findByText(status === 200 ? /补做已受理/ : /未受理/)
   expect(writes).toBe(1)
   expect(sessionStorage.length).toBe(0)
+})
+
+const candidate = {
+  operation: crypto.randomUUID(),
+  rendition: 2,
+  rule: 'periodic-statements-5',
+  verified: true,
+  evidence: [],
+  checks: [],
+}
+const demand = crypto.randomUUID()
+const corrected = { ...caseData, failed: true, candidate, demands: [demand] }
+
+it('核验候选后按原决定号恢复，重查失败不重签，撤岗清除回执', async () => {
+  let operationId = '',
+    writes = 0,
+    reads = 0
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith('/accept')) {
+        const body = JSON.parse(String(init?.body))
+        expect(body).toMatchObject({
+          revision: 2,
+          source: operation,
+          candidate: candidate.operation,
+          field: 'table',
+          snapshot: corrected.snapshot,
+          reason: '核对后通过',
+          location: '读法第 2 版',
+        })
+        operationId = body.operation
+        writes++
+        throw new TypeError('lost')
+      }
+      if (url.includes('/decisions/')) {
+        expect(url.endsWith('/' + operationId)).toBe(true)
+        reads++
+        if (reads > 1) return new Response('', { status: reads === 2 ? 503 : 403 })
+        return Response.json({
+          case: id,
+          revision: 3,
+          operation: operationId,
+          source: operation,
+          candidate: candidate.operation,
+          kind: 'table',
+          version: 1,
+          rule: candidate.rule,
+          rendition: 2,
+          field: 'table',
+          location: '读法第 2 版',
+          at: '2026-12-31T08:00:00Z',
+        })
+      }
+      return Response.json(corrected)
+    }),
+  )
+  const view = panel()
+  await screen.findByText('通过本项')
+  expect(screen.queryByText('补做读法')).toBeNull()
+  expect(screen.getByText(new RegExp(demand))).toBeTruthy()
+  fireEvent.click(screen.getByText('通过本项'))
+  fireEvent.change(screen.getByLabelText('证据位置'), { target: { value: '读法第 2 版' } })
+  fireEvent.change(screen.getByLabelText('通过理由'), { target: { value: '核对后通过' } })
+  fireEvent.click(screen.getByText('确认通过本项'))
+  await screen.findByText(/结果待核/)
+  view.unmount()
+  panel()
+  fireEvent.click(await screen.findByText('查回质检回执'))
+  await screen.findByText(/本项已通过/)
+  fireEvent.click(screen.getByText('重查决定'))
+  await screen.findByRole('alert')
+  expect(screen.getByText(new RegExp(operationId))).toBeTruthy()
+  fireEvent.click(screen.getByText('重查决定'))
+  await waitFor(() => expect(screen.queryByText(/本项已通过/)).toBeNull())
+  expect([writes, reads]).toEqual([1, 3])
+})
+
+it('缺证候选不能通过，私有回包夹带证据即停', async () => {
+  let extra = false
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () =>
+      Response.json({
+        ...corrected,
+        candidate: {
+          ...candidate,
+          verified: false,
+          checks: extra
+            ? [
+                {
+                  check: 'private',
+                  period_end: '2026-03-31',
+                  consolidation: 'parent',
+                  passed: null,
+                  diff: null,
+                  missing: [],
+                  issues: [],
+                  rows: {},
+                },
+              ]
+            : [],
+        },
+      }),
+    ),
+  )
+  panel()
+  await screen.findByText(/候选读法未通过必要检查/)
+  expect(screen.queryByText('通过本项')).toBeNull()
+  extra = true
+  fireEvent.click(screen.getByText('重查质检'))
+  await screen.findByRole('alert')
+  expect(screen.queryByText(new RegExp(candidate.operation))).toBeNull()
 })

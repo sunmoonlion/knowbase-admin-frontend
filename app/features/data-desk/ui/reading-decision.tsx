@@ -7,23 +7,37 @@ import { AdminReadError, readJson } from '@/lib/api/read-json'
 import { randomUUID } from '@/lib/browser/random-uuid'
 
 const root = '/api/admin/v1/user-data/quality'
-const receipt = z.object({
+const base = z.object({
   case: z.uuid(),
   revision: z.number().int(),
   operation: z.uuid(),
-  failed: z.uuid(),
-  queued: z.uuid(),
   version: z.number().int(),
   kind: z.enum(['text', 'pages', 'table']),
   rule: z.string(),
   at: z.iso.datetime({ offset: true }),
-  status: z.enum(['queued', 'unconfirmed', 'withdrawn', 'ready', 'failed']),
 })
+const receipt = z.union([
+  base.strict().extend({
+    source: z.uuid(),
+    candidate: z.uuid(),
+    field: z.string().min(1),
+    location: z.string().min(1),
+    rendition: z.number().int().positive(),
+  }),
+  base.strict().extend({
+    failed: z.uuid(),
+    queued: z.uuid(),
+    status: z.enum(['queued', 'unconfirmed', 'withdrawn', 'ready', 'failed']),
+  }),
+])
 type Case = {
+  fields: string[]
+  snapshot: string
+  candidate: { operation: string; rule: string; rendition: number } | null
   case: string
   revision: number
   operation: string
-  kind: string
+  kind: z.infer<typeof base>['kind']
   rule: string
   version: number
 }
@@ -31,9 +45,10 @@ type Props = { actor: string; zh: boolean; target?: Case & { csrf: string } }
 const btn = 'min-h-11 rounded-md border px-3 disabled:opacity-50'
 const field = 'block min-h-11 w-full rounded-md border bg-background px-2'
 
-export function ReadingRetry({ actor, zh, target }: Props) {
+export function ReadingDecision({ actor, zh, target }: Props) {
   const t = (cn: string, en: string) => (zh ? cn : en)
-  const key = 'reading-retry/' + actor
+  const key = 'reading-decision/' + actor
+  const candidate = target?.candidate
   const [pending, setPending] = useState(() => {
     try {
       return sessionStorage.getItem(key)
@@ -60,7 +75,7 @@ export function ReadingRetry({ actor, zh, target }: Props) {
   async function run(operation: string, form?: FormData) {
     if (lock.current || (pending && pending !== operation)) return
     if (!z.uuid().safeParse(operation).success) {
-      setProblem(t('请填入完整的补做决定号。', 'Enter the full retry decision ID.'))
+      setProblem(t('请填入完整的质检决定号。', 'Enter the full decision ID.'))
       return
     }
     lock.current = true
@@ -86,30 +101,49 @@ export function ReadingRetry({ actor, zh, target }: Props) {
       const data =
         form && target
           ? receipt.parse(
-              await requestJson(root + '/cases/' + target.case + '/retry', {
-                method: 'POST',
-                csrfToken: target.csrf,
-                body: {
-                  operation,
-                  revision: target.revision,
-                  failed: target.operation,
-                  version: target.version,
-                  kind: target.kind,
-                  rule: target.rule,
-                  reason: form.get('reason'),
-                  location: form.get('location'),
+              await requestJson(
+                root + '/cases/' + target.case + (candidate ? '/accept' : '/retry'),
+                {
+                  method: 'POST',
+                  csrfToken: target.csrf,
+                  body: {
+                    operation,
+                    revision: target.revision,
+                    ...(candidate
+                      ? {
+                          field: form.get('field'),
+                          source: target.operation,
+                          candidate: candidate.operation,
+                          snapshot: target.snapshot,
+                        }
+                      : {
+                          failed: target.operation,
+                          version: target.version,
+                          kind: target.kind,
+                          rule: target.rule,
+                        }),
+                    reason: form.get('reason'),
+                    location: form.get('location'),
+                  },
                 },
-              }),
+              ),
             )
-          : await readJson(receipt, root + '/retries/' + operation)
+          : await readJson(receipt, root + '/decisions/' + operation)
       if (
         data.operation !== operation ||
         (form &&
           target &&
           (data.case !== target.case ||
-            data.failed !== target.operation ||
+            (candidate
+              ? !('candidate' in data) ||
+                data.source !== target.operation ||
+                data.candidate !== candidate.operation ||
+                data.rendition !== candidate.rendition ||
+                data.field !== form.get('field') ||
+                data.location !== String(form.get('location')).trim()
+              : !('failed' in data) || data.failed !== target.operation) ||
             data.kind !== target.kind ||
-            data.rule !== target.rule ||
+            data.rule !== (candidate?.rule ?? target.rule) ||
             data.revision !== target.revision + 1 ||
             data.version !== target.version))
       )
@@ -132,8 +166,8 @@ export function ReadingRetry({ actor, zh, target }: Props) {
         if (sessionStorage.getItem(key) === operation) sessionStorage.removeItem(key)
         setProblem(
           t(
-            '未受理，请重新核对原失败项、领办和授权。',
-            'Check the failed reading, assignment and authorization again.',
+            '未受理，请重新核对原读法、领办和授权。',
+            'Check the reading, assignment and authorization again.',
           ),
         )
       } else
@@ -150,27 +184,52 @@ export function ReadingRetry({ actor, zh, target }: Props) {
     return (
       <section
         className="space-y-2 rounded-md border p-3 text-sm wrap-anywhere"
-        aria-label={t('补做回执', 'Retry receipt')}
+        aria-label={t('质检回执', 'Review receipt')}
       >
         <p role="status">
-          {t('补做已受理', 'Retry accepted')} · {names[result.kind]} · {status[result.status]}
+          {'failed' in result ? (
+            <>
+              {t('补做已受理', 'Retry accepted')} · {status[result.status]}
+            </>
+          ) : (
+            t('本项已通过', 'Review passed')
+          )}{' '}
+          · {names[result.kind]}
         </p>
         <p>
           {t('事项', 'Case')} {result.case} · {t('内容版本', 'Version')} {result.version} ·{' '}
           {result.rule}
         </p>
         <p>
-          {t('原失败操作号', 'Failed reading')} {result.failed}
+          {t('质检决定号', 'Decision ID')} {result.operation}
         </p>
-        <p>
-          {t('补做决定号', 'Retry decision ID')} {result.operation}
-        </p>
-        <p>
-          {t('补做加工号', 'New reading')} {result.queued}
-        </p>
+        {'failed' in result ? (
+          <>
+            <p>
+              {t('原失败操作号', 'Failed reading')} {result.failed}
+            </p>
+            <p>
+              {t('补做加工号', 'New reading')} {result.queued}
+            </p>
+          </>
+        ) : (
+          <>
+            <p>
+              {t('原操作号', 'Original reading')} {result.source}
+            </p>
+            <p>
+              {t('通过的读法', 'Verified reading')} v{result.rendition} · {result.candidate}
+            </p>
+            <p>
+              {result.field} · {result.location}
+            </p>
+          </>
+        )}
         {alert}
         <button className={btn} disabled={busy} onClick={() => void run(result.operation)}>
-          {t('查看补做进度', 'Refresh progress')}
+          {'failed' in result
+            ? t('查看补做进度', 'Refresh progress')
+            : t('重查决定', 'Check decision')}
         </button>
         {!target && (
           <button
@@ -190,7 +249,7 @@ export function ReadingRetry({ actor, zh, target }: Props) {
     return (
       <details open={!!pending} className="space-y-2 text-sm wrap-anywhere">
         <summary className="min-h-10 cursor-pointer">
-          {t('查回读法补做', 'Look up reading retries')}
+          {t('查回质检决定', 'Find a review decision')}
         </summary>
         {alert}
         <form
@@ -201,7 +260,7 @@ export function ReadingRetry({ actor, zh, target }: Props) {
           }}
         >
           <label>
-            {t('补做决定号', 'Retry decision ID')}
+            {t('质检决定号', 'Decision ID')}
             <input
               className={field}
               name="id"
@@ -211,22 +270,26 @@ export function ReadingRetry({ actor, zh, target }: Props) {
             />
           </label>
           <button disabled={busy} className={btn}>
-            {t('查回补做回执', 'Look up retry')}
+            {t('查回质检回执', 'Look up decision')}
           </button>
         </form>
       </details>
     )
   return (
     <details className="space-y-3 border-t pt-3">
-      <summary className="min-h-11 cursor-pointer">{t('补做读法', 'Retry reading')}</summary>
+      <summary className="min-h-11 cursor-pointer">
+        {candidate ? t('通过本项', 'Pass this check') : t('补做读法', 'Retry reading')}
+      </summary>
       <p>
-        {t(
-          '仅补做上列失败读法，沿用原版和原授权。费用为零，不重新采集。',
-          'Retry only this failed reading on the original version and permission. No charge or new collection.',
-        )}
-      </p>
-      <p>
-        {t('原失败操作号', 'Failed reading')} {target.operation}
+        {candidate
+          ? t(
+              '仅关闭本项质检，保留原凭据。不发起新加工，不收费。',
+              'Close only this review and retain the original evidence. No processing or charge.',
+            )
+          : t(
+              '仅补做上列失败读法，沿用原版和原授权。费用为零，不重新采集。',
+              'Retry only this failed reading on the original version and permission. No charge or new collection.',
+            )}
       </p>
       <form
         className="max-w-lg space-y-3"
@@ -235,17 +298,39 @@ export function ReadingRetry({ actor, zh, target }: Props) {
           void run(randomUUID(), new FormData(e.currentTarget))
         }}
       >
+        {candidate && (
+          <label className="block">
+            {t('核验字段', 'Field to verify')}
+            <select
+              className={field}
+              name="field"
+              required
+              defaultValue={target.fields.length === 1 ? target.fields[0] : ''}
+            >
+              {target.fields.length > 1 && (
+                <option value="">{t('请选择', 'Choose a field')}</option>
+              )}
+              {target.fields.map((code) => (
+                <option key={code} value={code}>
+                  {code === target.kind ? names[target.kind] : code}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <label className="block">
           {t('证据位置', 'Evidence location')}
           <input className={field} name="location" required maxLength={240} />
         </label>
         <label className="block">
-          {t('补做理由', 'Reason for retry')}
+          {candidate ? t('通过理由', 'Reason for passing') : t('补做理由', 'Reason for retry')}
           <textarea className={field} name="reason" required maxLength={240} />
         </label>
         {alert}
         <button className={btn} disabled={busy}>
-          {t('确认仅补做此项', 'Confirm retry of this reading')}
+          {candidate
+            ? t('确认通过本项', 'Confirm this check')
+            : t('确认仅补做此项', 'Confirm retry of this reading')}
         </button>
       </form>
     </details>
