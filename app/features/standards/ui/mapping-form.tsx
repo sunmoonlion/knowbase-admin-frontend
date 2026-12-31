@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { Choices, Comparison, Mapping } from '@/contracts/standards'
 import type { Work } from '../api/standards'
 import { initial } from '../model/draft'
+import { MappingReview } from './mapping-review'
 import { TrialForm, TrialResults } from './trial-form'
 
 type Props = { data: Comparison; options: Choices; work: Work; zh: boolean }
@@ -321,6 +322,17 @@ export function MappingForm(props: Props) {
       {current && !dirty && !conflict && (
         <>
           {options.revision?.trial && <TrialResults trial={options.revision.trial} zh={zh} />}
+          {options.revision?.trial?.passed &&
+            options.revision.trial.checks.history.new !== null &&
+            current.base === options.base && (
+              <MappingReview
+                key={options.revision.trial.operation + work.checkNumber}
+                draft={current}
+                trial={options.revision.trial}
+                work={work}
+                zh={zh}
+              />
+            )}
           {able && (
             <TrialForm key={current.digest} draft={current} zh={zh} work={work} unit={unit} />
           )}

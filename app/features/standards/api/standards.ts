@@ -8,6 +8,7 @@ import { ApiClientError, requestJson } from '@/lib/api/client'
 import { AdminReadError, readJson } from '@/lib/api/read-json'
 import { randomUUID } from '@/lib/browser/random-uuid'
 
+const writes = { draft: 'drafts', trial: 'trials', review: 'reviews' } as const
 const root = '/api/admin/v1/user-data/standards/'
 export type Session = { actor: string; csrfToken: string; maintainer: boolean; zh: boolean }
 export function useStandard<T>(actor: string, path: string, schema: z.ZodType<T>) {
@@ -47,6 +48,7 @@ export function useMappingWork(
     onServer,
   )
   const guard = useRef(false)
+  const [checkNumber, setCheckNumber] = useState(0)
   const [busy, setBusy] = useState(false)
   const [saved, setSaved] = useState<Result>()
   const [loaded, setLoaded] = useState('')
@@ -65,6 +67,7 @@ export function useMappingWork(
   async function done(value: Result) {
     settle(value.operation)
     setSaved(value)
+    setCheckNumber((n) => n + 1)
     const failed = await refresh()
     if (denied(failed)) {
       setIssue('closed')
@@ -116,21 +119,24 @@ export function useMappingWork(
         return
       }
       setPending(operation)
-      const response = await requestJson<unknown>(
-        root + (request.kind === 'draft' ? 'drafts' : 'trials'),
-        {
-          method: 'POST',
-          csrfToken: session.csrfToken,
-          body: { ...request.data, operation },
-        },
-      )
+      const response = await requestJson<unknown>(root + writes[request.kind], {
+        method: 'POST',
+        csrfToken: session.csrfToken,
+        body: { ...request.data, operation },
+      })
       const value = receipt.parse(response)
       if (
         value.operation !== operation ||
         value.kind !== request.kind ||
         value.row !== row ||
-        (request.kind === 'trial' &&
-          value.kind === 'trial' &&
+        (request.kind === 'review' &&
+          value.kind === 'review' &&
+          (value.trial !== request.data.trial ||
+            value.scope !== request.data.scope ||
+            value.accept !== request.data.accept ||
+            value.reason !== request.data.reason ||
+            value.base !== request.data.base)) ||
+        (request.kind !== 'draft' &&
           (value.digest !== request.data.digest ||
             value.draft !== request.data.draft ||
             value.version !== request.data.version))
@@ -146,6 +152,7 @@ export function useMappingWork(
       ) {
         settle(operation)
         if (error.status === 409) {
+          setCheckNumber((n) => n + 1)
           const failed = await refresh()
           setIssue(denied(failed) ? 'closed' : 'conflict')
         } else setIssue([401, 403, 404].includes(error.status) ? 'closed' : 'invalid')
@@ -155,6 +162,20 @@ export function useMappingWork(
       setBusy(false)
     }
   }
-  return { busy, issue, saved, outstanding, lookup, send, loaded }
+  return {
+    busy,
+    issue,
+    saved,
+    outstanding,
+    lookup,
+    send,
+    loaded,
+    checkNumber,
+    actor: session.actor,
+    close: () => {
+      setIssue('closed')
+      setSaved(undefined)
+    },
+  }
 }
 export type Work = ReturnType<typeof useMappingWork>

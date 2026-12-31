@@ -220,3 +220,157 @@ it('保存冲突保留本人意见，并列另一修订。撤岗后清除内容'
   expect(screen.queryByLabelText(/口径及依据/)).toBeNull()
   expect(screen.queryByText(source.field.name)).toBeNull()
 })
+
+const success = {
+  ...trial,
+  operation: crypto.randomUUID(),
+  passed: true,
+  checks: Object.fromEntries(
+    Object.entries(trial.checks).map(([k, v]) => [
+      k,
+      { ...v, passed: true, new: '1210000', issue: null },
+    ]),
+  ),
+}
+const scope = {
+  draft: draftId,
+  version: 1,
+  digest: draft.digest,
+  trial: success.operation,
+  base: draft.base,
+  scope: 'b'.repeat(64),
+  items: [
+    {
+      material: source.field.material,
+      subject: source.subject,
+      name: source.field.name,
+      version: 2,
+      reading: 'table',
+      edition: 3,
+      original_digest: source.original_digest,
+      table_digest: source.field.table_digest,
+      disclosed: source.disclosed,
+      periods: ['2025-03-31'],
+    },
+  ],
+  review: null,
+  total: 1,
+  can_review: true,
+  can_publish: false,
+  clearance: 'eligible',
+}
+const review = (operation: string, accept = true) => ({
+  kind: 'review',
+  row,
+  operation,
+  draft: draftId,
+  version: 1,
+  base: draft.base,
+  digest: draft.digest,
+  scope: scope.scope,
+  trial: success.operation,
+  reason: '已核合并口径',
+  accept,
+  total: 1,
+})
+function reviewApi(mode: 'lost' | 'return' | 'changed' | 'denied' | 'unverified' | 'changedTrial') {
+  const activity = { sent: 0, reads: 0, id: '', accepted: false }
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init: RequestInit) => {
+      if (url.endsWith('/fields/' + row)) return Response.json(source)
+      if (url.endsWith('/choices/' + row))
+        return activity.reads
+          ? new Response('', { status: 503 })
+          : Response.json({
+              ...choices,
+              can_draft: false,
+              revision: { current: draft, trial: success },
+            })
+      if (url.includes('/impact/'))
+        return Response.json({
+          ...scope,
+          review: activity.accepted ? review(activity.id, false) : null,
+          can_review: !activity.accepted && mode !== 'unverified',
+          clearance: mode === 'unverified' ? 'unverified' : 'eligible',
+          trial: mode === 'changedTrial' ? crypto.randomUUID() : scope.trial,
+          scope: mode === 'changed' && activity.sent ? 'c'.repeat(64) : scope.scope,
+        })
+      if (url.endsWith('/receipts/' + activity.id)) {
+        expect(init.method).toBe('GET')
+        activity.reads++
+        return Response.json(review(activity.id))
+      }
+      expect(url.endsWith('/reviews')).toBe(true)
+      expect(init.method).toBe('POST')
+      const body = JSON.parse(String(init.body))
+      activity.id = body.operation
+      activity.sent++
+      expect(body).toMatchObject({
+        draft: draftId,
+        scope: scope.scope,
+        trial: success.operation,
+        version: 1,
+        accept: mode !== 'return',
+        reason: '已核合并口径',
+      })
+      if (mode === 'lost') throw new TypeError('lost')
+      if (mode === 'changed') return Response.json({ code: 'standard_changed' }, { status: 409 })
+      if (mode === 'denied') return Response.json({ code: 'forbidden' }, { status: 403 })
+      activity.accepted = true
+      return Response.json(review(activity.id, false))
+    }),
+  )
+  return activity
+}
+
+async function decide(accept = true) {
+  fireEvent.click(await button('核对影响清单'))
+  const send = await button(accept ? '同意映射' : '退回修订')
+  expect(send).toBeDisabled()
+  fireEvent.change(screen.getByLabelText('复核依据'), { target: { value: '已核合并口径' } })
+  fireEvent.click(screen.getByLabelText('已核对本版试算与全部影响范围'))
+  fireEvent.click(send)
+}
+
+it('复核中断后重开只查原号，拿到回执后草稿断线仍保留依据', async () => {
+  const activity = reviewApi('lost')
+  const first = open()
+  await decide()
+  expect(await screen.findByText(/未能确定/)).toBeVisible()
+  first.unmount()
+  open()
+  fireEvent.click(await button('按原号查回'))
+  expect(await screen.findByText(/最新草稿暂不可用/)).toBeVisible()
+  expect(screen.getByText(activity.id)).toBeVisible()
+  expect(screen.getByText(/复核已同意/)).toBeVisible()
+  expect(screen.getByText(/已核合并口径/)).toBeVisible()
+  expect(activity).toMatchObject({ sent: 1, reads: 1 })
+})
+
+it.each(['return', 'denied', 'changed'] as const)('独立复核与拒绝后的范围 %s', async (mode) => {
+  const activity = reviewApi(mode)
+  open()
+  await decide(mode !== 'return')
+  if (mode === 'denied') {
+    expect(await screen.findByText(/当前岗位、权限或原行已不可用/)).toBeVisible()
+    expect(screen.queryByText(source.field.name)).toBeNull()
+  } else if (mode === 'changed') {
+    expect(await screen.findByText(/请核对当前修订/)).toBeVisible()
+    expect(screen.queryByRole('button', { name: '同意映射' })).toBeNull()
+  } else {
+    expect(await screen.findByText(/已退回修订/)).toBeVisible()
+    expect(screen.getByText(activity.id)).toBeVisible()
+  }
+  expect(activity.sent).toBe(1)
+})
+it.each(['unverified', 'changedTrial'] as const)('关联或试算待核时不能决定 %s', async (mode) => {
+  const activity = reviewApi(mode)
+  open()
+  fireEvent.click(await button('核对影响清单'))
+  expect(
+    await screen.findByText(mode === 'unverified' ? /独立复核资格未核实/ : /试算或草稿已变更/),
+  ).toBeVisible()
+  expect(screen.queryByRole('button', { name: '同意映射' })).toBeNull()
+  expect(activity.sent).toBe(0)
+})

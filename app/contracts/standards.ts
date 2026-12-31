@@ -113,7 +113,46 @@ export const trial = z.object({
   checks,
   passed: z.boolean(),
 })
-export const receipt = z.discriminatedUnion('kind', [draft, trial])
+const reference = {
+  ...record,
+  base: z.string(),
+  trial: id,
+  scope: z.string().regex(/^[a-f0-9]{64}$/),
+  total: z.number().int().positive(),
+}
+const review = z.object({
+  ...reference,
+  kind: z.literal('review'),
+  row: id,
+  accept: z.boolean(),
+  reason: z.string(),
+})
+export const impact = z
+  .object({
+    ...reference,
+    review: review.nullable(),
+    can_review: z.boolean(),
+    can_publish: z.boolean(),
+    clearance: z.enum(['eligible', 'ineligible', 'unavailable', 'unverified', 'read_only']),
+    items: z.array(
+      z.object({
+        material: id,
+        name: z.string(),
+        subject: z.string(),
+        reading: z.literal('table'),
+        version: z.number().int().positive(),
+        edition: z.number().int().positive(),
+        original_digest: z.string(),
+        table_digest: z.string(),
+        disclosed: optional,
+        periods: z.array(z.string()),
+      }),
+    ),
+  })
+  .omit({ operation: true })
+export const receipt = z.discriminatedUnion('kind', [draft, trial, review])
+export type Impact = z.infer<typeof impact>
+export type Review = z.infer<typeof review>
 const revision = z.object({ current: draft, trial: trial.nullable() })
 export const choices = z.object({
   base: z.string(),
@@ -140,6 +179,7 @@ export type Trial = z.infer<typeof trial>
 export type Result = z.infer<typeof receipt>
 export type Observation = z.infer<typeof raw>
 export type ReceiptBody =
+  | { kind: 'review'; data: Omit<Review, 'operation' | 'kind' | 'row' | 'total'> }
   | {
       kind: 'draft'
       data: Pick<Draft, 'base' | 'row' | 'table_digest' | 'rule' | 'version'> & {

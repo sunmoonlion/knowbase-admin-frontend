@@ -1,5 +1,6 @@
 'use client'
 
+import { ReviewResult } from './mapping-review'
 import { Evidence } from './field-view'
 import { choices, type Comparison } from '@/contracts/standards'
 import { denied, type Session, useMappingWork, useStandard } from '../api/standards'
@@ -20,8 +21,8 @@ const problems = {
     'Check dates, inputs, units, calculation and examples. Nothing was saved.',
   ],
   conflict: [
-    '原行、现行规则或草稿已经变化。请核对当前修订。',
-    'The source or revision changed. Check the latest version.',
+    '原行、规则、草稿、试算或影响范围已经变化。请核对当前修订。',
+    'The source, revision, trial or affected scope changed. Check the latest version.',
   ],
   storage: [
     '无法在本机保留操作号，未发起新操作。',
@@ -90,16 +91,26 @@ export function MappingEditor({ session, data }: { session: Session; data: Compa
                 ? zh
                   ? '草稿已保存'
                   : 'Draft saved'
-                : zh
-                  ? '试算已记录'
-                  : 'Trial recorded'}{' '}
+                : saved.kind === 'review'
+                  ? saved.accept
+                    ? zh
+                      ? '复核已同意'
+                      : 'Review accepted'
+                    : zh
+                      ? '已退回修订'
+                      : 'Returned for changes'
+                  : zh
+                    ? '试算已记录'
+                    : 'Trial recorded'}{' '}
               · {zh ? '修订' : 'Revision'} {saved.version}
             </p>
             <code>{saved.operation}</code>
-            <details open={!!query.error}>
+            <details open={!!query.error || saved.kind === 'review'}>
               <summary>{zh ? '本次回执' : 'Operation receipt'}</summary>
               {saved.kind === 'draft' ? (
                 <Description rule={saved.rule} zh={zh} />
+              ) : saved.kind === 'review' ? (
+                <ReviewResult value={saved} zh={zh} />
               ) : (
                 <TrialResults trial={saved} zh={zh} />
               )}
