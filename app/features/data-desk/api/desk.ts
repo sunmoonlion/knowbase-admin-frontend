@@ -29,5 +29,17 @@ export async function send(
     body: JSON.stringify({ ...params, action, policy: session?.policy, nonce: session?.nonce }),
   })
   if (!response.ok) throw new Denied(response.status)
-  return parseDesk(area, await response.json())
+  const reply = parseDesk(area, await response.json())
+  if (action === 'detail') {
+    const [row] = reply.items
+    if (
+      reply.items.length !== 1 ||
+      row.id !== params.case_id ||
+      row.revision !== params.revision ||
+      reply.operator !== session?.operator ||
+      reply.current !== session?.current
+    )
+      throw new Error('Case changed')
+  } else if (reply.source_review) throw new Error('Unexpected source detail')
+  return reply
 }

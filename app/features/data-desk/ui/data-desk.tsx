@@ -8,7 +8,16 @@ import { ReadingDecision } from './reading-decision'
 import { QualityPanel } from './quality-panel'
 import { OriginPanel } from './origin-panel'
 import { useDesk } from '../api/use-desk'
-import { areas, policy, type Identity, type View, type Row, type Area } from '../model/desk'
+import {
+  areas,
+  policy,
+  problemLabel,
+  type SourceReview,
+  type Identity,
+  type View,
+  type Row,
+  type Area,
+} from '../model/desk'
 
 const navTitles: Record<string, string[]> = {
   'knowledge-ingestions': ['入库与质检', 'Ingestion'],
@@ -23,7 +32,9 @@ const events: Record<string, string[]> = {
   claim: ['领取', 'Claimed'],
   assign: ['分派', 'Assigned'],
   revoked: ['退回待领', 'Returned'],
-  resolved: ['原作业已更新', 'Job changed'],
+  resolved: ['已办结', 'Resolved'],
+  returned: ['退回来源', 'Returned to source'],
+  supplemented: ['收到补件', 'Supplement received'],
 }
 const btn =
   'inline-flex min-h-9 items-center justify-center rounded-md border bg-background px-3 text-sm hover:bg-muted disabled:opacity-50'
@@ -51,9 +62,11 @@ export function DataDesk({ locale, initial }: { locale: string; initial: Identit
         ? 'Check source evidence'
         : row.kind === 'quality'
           ? 'Reading quality review'
-          : row.area === 'supply'
-            ? 'Collection failure'
-            : 'Ingestion failure'
+          : row.kind === 'return'
+            ? 'Source returned for review'
+            : row.area === 'supply'
+              ? 'Collection failure'
+              : 'Ingestion failure'
   const link = filterNavigationByRoles(
     desk.session.governance?.current ? [desk.session.governance.current] : [],
   )
@@ -455,6 +468,11 @@ export function DataDesk({ locale, initial }: { locale: string; initial: Identit
                     zh={zh}
                   />
                 )}
+              {detail.row.kind === 'return' &&
+                detail.data.source_review &&
+                desk.session.supply?.current === 'knowfeed.collect_ops' && (
+                  <SourceEvidence data={detail.data.source_review} zh={zh} />
+                )}
               {detail.row.kind === 'job' && detail.data.source_id && (
                 <p className="text-sm break-all">
                   {t('原作业号', 'Source job')} {detail.data.source_id}
@@ -518,5 +536,56 @@ export function DataDesk({ locale, initial }: { locale: string; initial: Identit
         </main>
       </div>
     </div>
+  )
+}
+
+function SourceEvidence({ data, zh }: { data: SourceReview; zh: boolean }) {
+  const t = (cn: string, en: string) => (zh ? cn : en)
+  const { request: r } = data
+  const name = { pages: t('按页文字', 'Pages'), text: t('正文', 'Text'), table: t('表格', 'Table') }
+  return (
+    <section className="space-y-2 rounded-md border p-3 text-sm wrap-anywhere">
+      <h3 className="font-semibold">
+        {problemLabel(r.problem, zh)} · {r.field}
+      </h3>
+      <p>
+        {t('证据位置', 'Evidence location')} {r.location}
+      </p>
+      <p>{r.reason}</p>
+      <p>
+        {t('渠道原件', 'Channel document')} {data.channel} · {data.document}
+      </p>
+      <p>
+        {t('原作业号', 'Source job')} {data.job}
+      </p>
+      <p>
+        {t('采集尝试', 'Fetch attempt')} {data.attempt}
+      </p>
+      <p>
+        {data.started} – {data.finished}
+      </p>
+      <p>
+        {t('交接号', 'Handoff')} {r.handoff}
+      </p>
+      <p>
+        {t('交付项', 'Delivery')} {data.delivery}
+      </p>
+      <p>
+        {t('资料', 'Material')} {r.material_id} · v{r.version_no}
+      </p>
+      <p>SHA-256 {r.sha256}</p>
+      <p>
+        {name[r.kind]} · {r.rule} · {r.source}
+      </p>
+      <p>
+        {t('退回决定号', 'Return ID')} {r.operation}
+      </p>
+      <p>
+        {t(
+          '先查原尝试。更正须另记版本和交接，未重新采集或扣费。',
+          'Check this attempt first. Corrections need a separate version and handoff. No new collection or charge.',
+        )}
+      </p>
+    </section>
   )
 }

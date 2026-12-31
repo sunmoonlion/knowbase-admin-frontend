@@ -28,10 +28,43 @@ const item = z
     due_at: date.nullable(),
     assigned: z.boolean(),
     label: z.string(),
-    kind: z.enum(['origin', 'job', 'quality']),
+    kind: z.enum(['origin', 'job', 'quality', 'return']),
     action: z.enum(['claim', 'assign', 'detail']),
   })
   .strict()
+export const sourceProblem = z.enum(['damaged', 'content', 'format'])
+export function problemLabel(problem: z.infer<typeof sourceProblem>, zh: boolean) {
+  return {
+    damaged: zh ? '文件损坏' : 'Damaged file',
+    content: zh ? '内容有误' : 'Incorrect content',
+    format: zh ? '格式解析错误' : 'Format error',
+  }[problem]
+}
+const sourceReview = z.strictObject({
+  request: z.strictObject({
+    sequence: z.number().int().positive(),
+    operation: z.uuid(),
+    source: z.uuid(),
+    handoff: z.uuid(),
+    material_id: z.uuid(),
+    version_no: z.number().int().positive(),
+    sha256: z.string().regex(/^[a-f0-9]{64}$/),
+    kind: z.enum(['text', 'pages', 'table']),
+    rule: z.string(),
+    field: z.string(),
+    problem: sourceProblem,
+    location: z.string(),
+    reason: z.string(),
+  }),
+  job: z.uuid(),
+  attempt: z.uuid(),
+  delivery: z.uuid(),
+  channel: z.string(),
+  document: z.string(),
+  started: date,
+  finished: date,
+})
+export type SourceReview = z.infer<typeof sourceReview>
 const result = z
   .object({
     app: z.enum(['knowbase', 'knowfeed']),
@@ -45,6 +78,7 @@ const result = z
     count: z.number().int().nullable(),
     more: z.boolean(),
     source_id: z.uuid().nullable(),
+    source_review: sourceReview.nullable(),
     history: z.array(z.object({ kind: z.string(), revision: z.number(), at: date }).strict()),
     candidates: z.array(z.object({ actor_id: z.uuid(), label: z.string() }).strict()),
     receipt: z.uuid().nullable(),
@@ -62,6 +96,15 @@ export function parseDesk(area: Area, raw: unknown) {
   const source = policy[area]
   if (
     value.app !== source.app ||
+    (value.source_review !== null &&
+      (area !== 'supply' ||
+        value.current !== 'knowfeed.collect_ops' ||
+        !value.source_id ||
+        value.items.length !== 1 ||
+        value.items[0].kind !== 'return' ||
+        value.items[0].duty !== value.current ||
+        !value.items[0].assigned ||
+        value.items[0].action !== 'detail')) ||
     value.policy !== source.version ||
     value.assigned.some((job) => !Object.hasOwn(source.roles, job)) ||
     (value.current !== null && !value.assigned.includes(value.current))

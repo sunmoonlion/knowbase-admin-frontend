@@ -2,6 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query'
 import { z } from 'zod'
+import { problemLabel, sourceProblem } from '../model/desk'
 import { ReadingDecision } from './reading-decision'
 import { readJson } from '@/lib/api/read-json'
 
@@ -56,6 +57,20 @@ const record = evidence.extend({
   public: z.boolean(),
   failed: z.boolean(),
   retryable: z.boolean(),
+  batch: z.uuid().nullable(),
+  upload_item: z.uuid().nullable(),
+  return_to: z.enum(['upload', 'knowfeed']).nullable(),
+  returned: z
+    .strictObject({
+      operation: z.uuid(),
+      problem: sourceProblem,
+      field: z.string(),
+      location: z.string(),
+      reason: z.string(),
+      reply: z.uuid().nullable(),
+      answer: z.string().nullable(),
+    })
+    .nullable(),
   operation: z.uuid().nullable(),
   handoff: z.uuid().nullable(),
 })
@@ -75,7 +90,13 @@ export function QualityPanel({ csrf, actor, id, revision, zh }: Props) {
       if (
         data.case !== id ||
         data.revision !== revision ||
-        (data.retryable && (!data.failed || data.candidate)) ||
+        (data.retryable &&
+          (!data.failed || data.candidate || (data.returned && !data.returned.reply))) ||
+        (data.return_to && (!data.operation || data.returned || data.candidate)) ||
+        (data.return_to === 'upload' &&
+          (!data.batch || !data.upload_item || data.origin !== 'upload' || data.handoff)) ||
+        (data.return_to === 'knowfeed' &&
+          (!data.handoff || !['collected', 'disclosure'].includes(data.origin))) ||
         (data.candidate &&
           (data.candidate.rendition <= data.rendition ||
             data.candidate.operation === data.operation)) ||
@@ -188,6 +209,41 @@ export function QualityPanel({ csrf, actor, id, revision, zh }: Props) {
           {t('加工操作号', 'Reading operation')} {item.operation}
         </p>
       )}
+      {item.batch && item.upload_item && (
+        <p>
+          {t('上传批次', 'Upload batch')} {item.batch} · {t('文件项', 'File item')}{' '}
+          {item.upload_item}
+        </p>
+      )}
+      {item.returned && (
+        <div className="space-y-1 rounded-md border p-3">
+          <p>
+            {t('退回决定号', 'Return ID')} {item.returned.operation}
+          </p>
+          <p>
+            {problemLabel(item.returned.problem, zh)} · {item.returned.field} ·{' '}
+            {item.returned.location}
+          </p>
+          <p>{item.returned.reason}</p>
+          {item.returned.reply ? (
+            <>
+              <p>
+                {t('补件号', 'Supplement ID')} {item.returned.reply}
+              </p>
+              <p>{item.returned.answer}</p>
+            </>
+          ) : (
+            <p>
+              {item.batch
+                ? t('等待本人补件。', 'Waiting for the owner.')
+                : t(
+                    '等待供给岗核对原尝试。',
+                    'Waiting for the supply team to check the original attempt.',
+                  )}
+            </p>
+          )}
+        </div>
+      )}
       {item.handoff && (
         <p>
           {t('交接号', 'Handoff')} {item.handoff}
@@ -229,14 +285,14 @@ export function QualityPanel({ csrf, actor, id, revision, zh }: Props) {
           </p>
         </div>
       )}
-      {item.operation && (item.retryable || item.candidate?.verified) && (
+      {item.operation && (item.retryable || item.candidate?.verified || item.return_to) && (
         <ReadingDecision
           actor={actor}
           zh={zh}
           target={{ ...item, operation: item.operation, csrf }}
         />
       )}
-      {item.failed && !item.retryable && !item.candidate && (
+      {item.failed && !item.retryable && !item.candidate && !item.returned && (
         <p>
           {t(
             '该失败项当前不可补做，请核对原授权及最新尝试。',

@@ -28,6 +28,7 @@ function response(area: Area, ids: number[]) {
     count: ids.length,
     more: false,
     source_id: null,
+    source_review: null,
     history: [],
     candidates: [],
     receipt: null,

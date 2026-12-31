@@ -26,6 +26,7 @@ const state = {
   count: 0,
   more: false,
   source_id: null,
+  source_review: null,
   history: [],
   candidates: [],
   receipt: null,
@@ -42,6 +43,10 @@ const caseData = {
   public: false,
   failed: false,
   retryable: false,
+  batch: null,
+  upload_item: null,
+  return_to: null,
+  returned: null,
   demands: [],
   fields: ['table'],
   candidate: null,
@@ -344,4 +349,167 @@ it('缺证候选不能通过，私有回包夹带证据即停', async () => {
   fireEvent.click(screen.getByText('重查质检'))
   await screen.findByRole('alert')
   expect(screen.queryByText(new RegExp(candidate.operation))).toBeNull()
+})
+
+it.each(['upload', 'knowfeed'])('只退回指定来源，丢失回包后按决定号读取 %s', async (target) => {
+  const handoff = target === 'knowfeed' ? crypto.randomUUID() : null
+  const sample = {
+    ...failedCase,
+    origin: handoff ? 'collected' : 'upload',
+    handoff,
+    batch: handoff ? null : crypto.randomUUID(),
+    upload_item: handoff ? null : crypto.randomUUID(),
+    return_to: target,
+  }
+  let decision = '',
+    writes = 0,
+    reads = 0
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') {
+        writes++
+        expect(url.endsWith('/return')).toBe(true)
+        const body = JSON.parse(String(init.body))
+        decision = body.operation
+        expect(body).toEqual({
+          operation: decision,
+          source: operation,
+          revision: 2,
+          field: 'table',
+          snapshot: sample.snapshot,
+          problem: 'format',
+          location: '表头',
+          reason: '请核实单位',
+        })
+        throw new TypeError('lost')
+      }
+      if (url.includes('/decisions/')) {
+        expect(url.endsWith('/' + decision)).toBe(true)
+        if (++reads > 1) return new Response('', { status: 503 })
+        return Response.json({
+          case: id,
+          revision: 3,
+          operation: decision,
+          source: operation,
+          target,
+          handoff,
+          problem: 'format',
+          field: 'table',
+          location: '表头',
+          kind: 'table',
+          version: 1,
+          rule: sample.rule,
+          at: state.at,
+        })
+      }
+      return Response.json(sample)
+    }),
+  )
+  const first = panel()
+  fireEvent.click(await screen.findByText('补做或退回来源'))
+  fireEvent.change(screen.getByLabelText('质检处理'), { target: { value: 'return' } })
+  fireEvent.change(screen.getByLabelText('来源问题'), { target: { value: 'format' } })
+  fireEvent.change(screen.getByLabelText('证据位置'), { target: { value: '表头' } })
+  fireEvent.change(screen.getByLabelText('退回理由'), { target: { value: '请核实单位' } })
+  fireEvent.click(screen.getByText('确认退回本项'))
+  await screen.findByText(/结果待核/)
+  first.unmount()
+  panel()
+  fireEvent.click(await screen.findByText('查回质检回执'))
+  await screen.findByText(handoff ? /等待供给岗核对/ : /等待本人补件/)
+  fireEvent.click(screen.getByText('重查决定'))
+  await screen.findByRole('alert')
+  expect(screen.getByText(new RegExp(decision))).toBeTruthy()
+  expect([writes, reads]).toEqual([1, 2])
+})
+it.each(['原项', '异号'])('采集岗只看本人原尝试，拒绝后清除详情 %s', async (mode) => {
+  const job = crypto.randomUUID(),
+    attempt = crypto.randomUUID(),
+    duty = 'knowfeed.collect_ops'
+  const person: Identity = { ...login, areas: ['supply'] }
+  const session = {
+    ...state,
+    app: 'knowfeed',
+    policy: policy.supply.version,
+    current: duty,
+    assigned: [duty],
+  }
+  const item = {
+    id,
+    duty,
+    label: '原件质检退回',
+    kind: 'return',
+    action: 'detail',
+    assigned: true,
+    revision: 2,
+    received_at: state.at,
+    due_at: null,
+    rank: 1,
+  }
+  const proof = {
+    job,
+    attempt,
+    delivery: crypto.randomUUID(),
+    channel: 'public',
+    document: 'notice-1',
+    started: state.at,
+    finished: state.at,
+    request: {
+      sequence: 1,
+      operation,
+      source: crypto.randomUUID(),
+      handoff: crypto.randomUUID(),
+      material_id: crypto.randomUUID(),
+      version_no: 1,
+      sha256: '2'.repeat(64),
+      kind: 'pages',
+      rule: 'pages-1',
+      field: 'page',
+      problem: 'content',
+      location: '第七页',
+      reason: '页码缺失',
+    },
+  }
+  let allowed = true
+  const actions: string[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith('/entry')) return Response.json(person)
+      const command = JSON.parse(String(init?.body))
+      actions.push(command.action)
+      if (command.action === 'queue') return Response.json({ ...session, items: [item], count: 1 })
+      if (command.action === 'detail') {
+        if (!allowed) return new Response('', { status: 403 })
+        return Response.json({
+          ...session,
+          items: [{ ...item, id: mode === '异号' ? crypto.randomUUID() : id }],
+          source_id: crypto.randomUUID(),
+          source_review: proof,
+        })
+      }
+      return Response.json(session)
+    }),
+  )
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <DataDesk initial={person} locale="zh-CN" />
+    </QueryClientProvider>,
+  )
+  const view = await screen.findByText('查看')
+  await act(async () => {
+    fireEvent.click(view)
+  })
+  if (mode === '原项') {
+    await screen.findByText(new RegExp(attempt))
+    expect(screen.getByText(new RegExp(job))).toBeInTheDocument()
+    allowed = false
+    window.dispatchEvent(new Event('focus'))
+    await waitFor(() => expect(screen.queryByText(new RegExp(attempt))).toBeNull())
+  } else {
+    await waitFor(() => expect(actions).toContain('detail'))
+  }
+  expect(screen.queryByText(new RegExp(job))).toBeNull()
+  expect(actions.every((a) => ['queue', 'context', 'detail'].includes(a))).toBe(true)
 })
