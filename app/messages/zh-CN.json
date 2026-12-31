@@ -206,7 +206,7 @@
     "saved": "已保存「{name}」第 {n} 稿",
     "conflict": "草稿、当前版或影响范围有变化，请刷新后重新预览。",
     "forbidden": "当前岗位或维护范围无权办理。",
-    "invalid": "请核对同级重名、上级、排序、外部对应及停用项的引用。",
+    "invalid": "请核对上级、重名、排序、来源或维度的依赖。不能循环依赖或引用停用项。",
     "storage": "本机无法保存查回编号，未提交。",
     "unknown": "结果待核，请按原编号查回，勿重复提交。",
     "missing": "暂未查到本人回执，请核对原编号和权限，勿重发。",
@@ -231,6 +231,23 @@
     "adopted": "采用第 {n} 版",
     "indexed": "索引完成版本",
     "checked": "最后核对",
-    "issue": "失败原因"
+    "issue": "失败原因",
+    "dimensions": "研报维度",
+    "useHere": "研报描述和筛选",
+    "equal": "单项一致",
+    "includes": "可多选，筛选时包含所选项",
+    "substring": "文本包含",
+    "required": "确认资料时必填",
+    "optional": "可留空",
+    "when": "出现条件",
+    "always": "总是显示",
+    "containsValue": "包含下列取值",
+    "inactiveOption": "{label}（停用）",
+    "editDimension": "编辑{label}规则",
+    "selectable": "可用选项，取消勾选即停用",
+    "newOption": "增加选项",
+    "checkOptions": "请保留至少一个可用选项，新名称不能重复。",
+    "wasRule": "原规则",
+    "affected": "填写过该项的资料"
   }
 }

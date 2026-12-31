@@ -206,7 +206,7 @@
     "saved": "Saved {name} draft {n}",
     "conflict": "The draft, release or impact changed. Refresh and preview again.",
     "forbidden": "Check your role and maintenance scope.",
-    "invalid": "Check sibling names, parent, order, references and inactive items.",
+    "invalid": "Check parent, names, order, sources and dependencies. Avoid cycles and inactive references.",
     "storage": "Cannot save a receipt number here. Nothing was submitted.",
     "unknown": "Outcome unknown. Check this receipt before any further action.",
     "missing": "Receipt unavailable. Check the original number and your access. Do not resubmit.",
@@ -231,6 +231,23 @@
     "adopted": "Applied release {n}",
     "indexed": "Indexed release",
     "checked": "Last checked",
-    "issue": "Issue"
+    "issue": "Issue",
+    "dimensions": "Research dimensions",
+    "useHere": "Research description and filters",
+    "equal": "Exact value",
+    "includes": "Multiple values, filter by membership",
+    "substring": "Text contains",
+    "required": "Required to confirm material",
+    "optional": "Optional",
+    "when": "Show when",
+    "always": "Always visible",
+    "containsValue": "Includes this choice",
+    "inactiveOption": "{label} (inactive)",
+    "editDimension": "Edit {label} rule",
+    "selectable": "Available choices. Uncheck to retire.",
+    "newOption": "Add a choice",
+    "checkOptions": "Keep at least one choice and avoid duplicate names.",
+    "wasRule": "Previous rule",
+    "affected": "Materials using this field"
   }
 }

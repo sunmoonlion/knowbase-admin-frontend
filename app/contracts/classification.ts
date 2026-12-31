@@ -20,7 +20,23 @@ export const option = z.object({
 const item = option.extend({ meaning: z.string(), boundary: z.string() })
 const industry = item.extend({ mappings: z.array(mapping) })
 const specialty = item.extend({ industry: z.string() })
+const policy = z.object({
+  code: z.string(),
+  active: z.boolean(),
+  required: z.boolean(),
+  when: z.object({ field: z.string(), value: z.string() }).nullable(),
+  choices: z.array(z.object({ code: z.string(), label: z.string() })),
+  disabled: z.array(z.string()),
+})
+const dimension = policy.extend({
+  meaning: z.string(),
+  label: z.string(),
+  operator: z.enum(['includes', 'equal', 'substring']),
+  applies_to: z.literal('research'),
+})
+const rule = policy.extend({ kind: z.literal('dimension') })
 const node = z.discriminatedUnion('kind', [
+  rule,
   industry.extend({ kind: z.literal('industry') }),
   specialty.extend({ kind: z.literal('specialty') }),
 ])
@@ -34,7 +50,7 @@ export const draftSchema = edit.extend({
 export const previewSchema = edit.extend({
   change: z.uuid(),
   digest,
-  previous: z.union([industry, specialty]).nullable(),
+  previous: z.union([industry, specialty, dimension]).nullable(),
   impact: z.object({
     research: z.number().optional(),
     assigned: z.number().optional(),
@@ -50,6 +66,7 @@ export const releaseSchema = z.object({
 })
 export const overviewSchema = z.object({
   revision: version,
+  dimensions: z.array(dimension),
   definition: z.object({ industries: z.array(industry), specialties: z.array(specialty) }),
   rights: z.array(z.object({ industry: z.string(), edit: z.boolean(), publish: z.boolean() })),
   drafts: z.array(draftSchema.extend({ mine: z.boolean() })),
@@ -66,7 +83,10 @@ export const overviewSchema = z.object({
 })
 export type Mapping = z.infer<typeof mapping>
 export type Overview = z.infer<typeof overviewSchema>
-export type CatalogNode = z.infer<typeof node>
+export type Policy = z.infer<typeof rule>
+export type Dimension = z.infer<typeof dimension>
+export type CatalogNode = Exclude<z.infer<typeof node>, Policy>
+export type Change = Omit<Edit, 'node'> & { node: CatalogNode | Policy }
 export type Draft = z.infer<typeof draftSchema>
 export type Edit = {
   node: CatalogNode

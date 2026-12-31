@@ -18,6 +18,20 @@ const industry = {
 }
 const current = {
   revision: 1,
+  dimensions: [
+    {
+      code: 'market',
+      label: '市场',
+      applies_to: 'research',
+      meaning: '报告覆盖的市场',
+      operator: 'equal',
+      required: false,
+      active: true,
+      when: null,
+      disabled: [],
+      choices: [{ code: 'cn', label: 'A股' }],
+    },
+  ],
   definition: { industries: [industry], specialties: [] },
   rights: [{ industry: '*', edit: true, publish: true }],
   unconfirmed: 0,
@@ -51,6 +65,7 @@ it('行业级仅能建议新行业，允许在本行业添加专业', async () =
   expect(await screen.findByRole('button', { name: '建议增补行业' })).toBeVisible()
   expect(screen.queryByRole('button', { name: '新增一级行业' })).toBeNull()
   expect(screen.queryByRole('button', { name: '编辑行业' })).toBeNull()
+  expect(screen.queryByRole('button', { name: '编辑市场规则' })).toBeNull()
   click('新增专业')
   expect(screen.getByLabelText('名称')).toHaveValue('')
 })
@@ -112,4 +127,47 @@ it('发布失联，刷新后按原请求查回，不再提交', async () => {
   fireEvent.click(await screen.findByRole('button', { name: '查回本次结果' }))
   expect(await screen.findByText(/已发布第 2 版/)).toBeVisible()
   expect(writes).toEqual([base + '/draft', base + '/publish'])
+})
+
+it('治理岗增加可选值，只提交本次变动，保留既有编码', async () => {
+  const changes: Record<string, unknown>[] = []
+  vi.stubGlobal('fetch', async (_input: unknown, init?: RequestInit) => {
+    if (!init?.body) return Response.json(current)
+    const body = JSON.parse(String(init.body))
+    changes.push(body)
+    return Response.json({
+      ...body,
+      draft: body.operation,
+      version: 1,
+      place_before: null,
+      suggestion: false,
+    })
+  })
+  page()
+  fireEvent.click(await screen.findByText('市场 · 启用'))
+  click('编辑市场规则')
+  fill('增加选项', 'A股')
+  expect(screen.getByRole('button', { name: '保存草稿' })).toBeDisabled()
+  fill('增加选项', '测试样本')
+  fireEvent.click(screen.getByRole('checkbox', { name: '确认资料时必填' }))
+  click('保存草稿')
+  expect(await screen.findByText(/已保存「市场」/)).toBeVisible()
+  expect(changes).toEqual([
+    expect.objectContaining({
+      base: 1,
+      version: 0,
+      node: {
+        kind: 'dimension',
+        code: 'market',
+        required: true,
+        active: true,
+        when: null,
+        disabled: [],
+        choices: [
+          { code: 'cn', label: 'A股' },
+          { code: expect.stringMatching(/^v_[a-f0-9]{32}$/), label: '测试样本' },
+        ],
+      },
+    }),
+  ])
 })

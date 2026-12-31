@@ -2,9 +2,10 @@
 
 import { useTranslations } from 'next-intl'
 import { useMemo, useState } from 'react'
-import type { CatalogNode, Edit, Overview } from '@/contracts/classification'
+import type { Change, CatalogNode, Edit, Overview } from '@/contracts/classification'
 import { useCommands, useOverview } from '../api/classification'
 import { catalog, create, type Directory } from '../model/classification'
+import { DimensionList, DimensionDetail, DimensionForm } from './document-dimensions'
 import { EditorForm } from './classification-edit'
 
 export type EditorSession = { actor: string; csrfToken: string; revision?: string }
@@ -145,21 +146,25 @@ function Browse({ dir, edit }: { dir: Directory; edit?: (value: Edit) => void })
 function DirectoryView({ actor, csrfToken, revision, data }: { data: Overview } & EditorSession) {
   const t = useTranslations('classification')
   const dir = useMemo(() => catalog(data), [data])
-  const [edit, set] = useState<Edit & { base: number }>()
+  const [edit, set] = useState<Change & { base: number }>()
   const { pending, result, review, problem, send, preview, lookup, reset, busy } = useCommands(
     actor,
     csrfToken,
     () => set(undefined),
   )
-  const start = (value?: Edit) => {
+  const start = (value?: Change) => {
     reset()
     set(value ? { ...value, base: data.revision } : undefined)
   }
   const canEdit = !revision && data.rights.some((r) => r.edit)
   const canPublish =
     review &&
-    (review.node.kind === 'industry' ? dir.global : dir.right(review.node.industry))?.publish
+    (review.node.kind !== 'specialty' ? dir.global : dir.right(review.node.industry))?.publish
+  const field = (code: string) => data.dimensions.find((f) => f.code === code)
+  const name = (node: Change['node']) =>
+    node.kind === 'dimension' ? (field(node.code)?.label ?? node.code) : dir.path(node)
   const previous = review && dir.byCode.get(review.node.code)
+  const prior = review?.node.kind === 'dimension' ? field(review.node.code) : undefined
   return (
     <>
       <p>
@@ -176,7 +181,7 @@ function DirectoryView({ actor, csrfToken, revision, data }: { data: Overview } 
             <p role="status" className="reference-notice">
               {'change' in result
                 ? t('published', { n: result.revision })
-                : t('saved', { name: result.node.label, n: result.version })}{' '}
+                : t('saved', { name: name(result.node), n: result.version })}{' '}
               · {result.operation}
             </p>
           )}
@@ -221,12 +226,23 @@ function DirectoryView({ actor, csrfToken, revision, data }: { data: Overview } 
       )}
       <fieldset className="min-w-0 space-y-4" disabled={busy || Boolean(pending)}>
         {edit ? (
-          <EditorForm
-            edit={edit}
-            dir={dir}
-            cancel={() => start()}
-            save={(body) => send('draft', { ...body, base: edit.base })}
-          />
+          edit.node.kind === 'dimension' ? (
+            <DimensionForm
+              fields={data.dimensions}
+              initial={edit.node}
+              cancel={() => start()}
+              save={(node) =>
+                send('draft', { node, version: edit.version, draft: edit.draft, base: edit.base })
+              }
+            />
+          ) : (
+            <EditorForm
+              edit={{ ...edit, node: edit.node }}
+              dir={dir}
+              cancel={() => start()}
+              save={(body) => send('draft', { ...body, base: edit.base })}
+            />
+          )
         ) : review ? (
           <div className="space-y-3">
             <h3>{t('changes', { n: review.base })}</h3>
@@ -236,8 +252,18 @@ function DirectoryView({ actor, csrfToken, revision, data }: { data: Overview } 
                 <Detail node={previous} dir={dir} />
               </>
             )}
+            {prior && (
+              <>
+                <p>{t('wasRule')}</p>
+                <DimensionDetail fields={data.dimensions} value={prior} />
+              </>
+            )}
             <p>{t('will')}</p>
-            <Detail node={review.node} dir={dir} />
+            {review.node.kind === 'dimension' ? (
+              <DimensionDetail fields={data.dimensions} value={review.node} />
+            ) : (
+              <Detail node={review.node} dir={dir} />
+            )}
             {review.place_before && (
               <p>
                 {t('before')} · {dir.byCode.get(review.place_before)?.label}
@@ -247,7 +273,7 @@ function DirectoryView({ actor, csrfToken, revision, data }: { data: Overview } 
               (k) =>
                 review.impact[k] !== undefined && (
                   <p key={k}>
-                    {t(k)} · {review.impact[k]}
+                    {t(prior && k === 'assigned' ? 'affected' : k)} · {review.impact[k]}
                   </p>
                 ),
             )}
@@ -278,7 +304,7 @@ function DirectoryView({ actor, csrfToken, revision, data }: { data: Overview } 
               data.drafts.map((d) => (
                 <div key={d.draft} className="reference-actions">
                   <span>
-                    {t(d.suggestion ? 'suggestion' : 'draft')} · {dir.path(d.node)} · {d.version}
+                    {t(d.suggestion ? 'suggestion' : 'draft')} · {name(d.node)} · {d.version}
                   </span>
                   {canEdit && d.mine && (
                     <button className="secondary-button" type="button" onClick={() => start(d)}>
@@ -295,6 +321,10 @@ function DirectoryView({ actor, csrfToken, revision, data }: { data: Overview } 
                 </div>
               ))}
             <Browse dir={dir} edit={canEdit ? start : undefined} />
+            <DimensionList
+              fields={data.dimensions}
+              start={!revision && dir.global?.edit ? start : undefined}
+            />
           </>
         )}
       </fieldset>
