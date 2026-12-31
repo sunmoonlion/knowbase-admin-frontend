@@ -1,0 +1,115 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { NextIntlClientProvider } from 'next-intl'
+import { afterEach, expect, it, vi } from 'vitest'
+
+import { ClassificationPanel } from '@/features/user-data/ui/classification-panel'
+import messages from '@/messages/zh-CN.json'
+
+const base = '/api/admin/v1/user-data/classification'
+const industry = {
+  code: 'ind_0021',
+  label: '银行',
+  meaning: '银行服务',
+  boundary: '不含证券',
+  active: true,
+  parent: null,
+  mappings: [],
+}
+const current = {
+  revision: 1,
+  definition: { industries: [industry], specialties: [] },
+  rights: [{ industry: '*', edit: true, publish: true }],
+  unconfirmed: 0,
+  sync: [],
+  drafts: [],
+}
+function page() {
+  return render(
+    <NextIntlClientProvider locale="zh-CN" messages={messages} timeZone="Asia/Shanghai">
+      <QueryClientProvider client={new QueryClient()}>
+        <ClassificationPanel csrfToken="csrf" actor="test" />
+      </QueryClientProvider>
+    </NextIntlClientProvider>,
+  )
+}
+function click(name: string) {
+  fireEvent.click(screen.getByRole('button', { name }))
+}
+function fill(label: string, value: string) {
+  fireEvent.change(screen.getByLabelText(label), { target: { value } })
+}
+afterEach(() => {
+  vi.unstubAllGlobals()
+  sessionStorage.clear()
+})
+it('行业级仅能建议新行业，允许在本行业添加专业', async () => {
+  vi.stubGlobal('fetch', async () =>
+    Response.json({ ...current, rights: [{ industry: 'ind_0021', edit: true, publish: true }] }),
+  )
+  page()
+  expect(await screen.findByRole('button', { name: '建议增补行业' })).toBeVisible()
+  expect(screen.queryByRole('button', { name: '新增一级行业' })).toBeNull()
+  expect(screen.queryByRole('button', { name: '编辑行业' })).toBeNull()
+  click('新增专业')
+  expect(screen.getByLabelText('名称')).toHaveValue('')
+})
+it('发布失联，刷新后按原请求查回，不再提交', async () => {
+  const writes: string[] = []
+  let draft: Record<string, unknown> | undefined
+  let published: Record<string, unknown> | undefined
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    if (url === base)
+      return Response.json({ ...current, drafts: draft ? [{ ...draft, mine: true }] : [] })
+    if (url === base + '/preview/' + draft?.operation)
+      return Response.json({
+        ...draft,
+        previous: null,
+        change: draft?.operation,
+        digest: 'a'.repeat(64),
+        impact: { research: 0, assigned: 0, requests: 0 },
+      })
+    if (url === base + '/receipts/' + published?.operation) return Response.json(published)
+    expect(init.method).toBe('POST')
+    expect(new Headers(init.headers).get('X-CSRF-Token')).toBe('csrf')
+    writes.push(url)
+    const body = JSON.parse(String(init.body))
+    if (url === base + '/draft') {
+      draft = {
+        ...body,
+        node: { ...body.node, code: 'ind_0412' },
+        draft: body.operation,
+        version: 1,
+        suggestion: false,
+      }
+      return Response.json(draft)
+    }
+    expect(body).toEqual({
+      operation: expect.any(String),
+      change: draft?.operation,
+      preview: 'a'.repeat(64),
+    })
+    published = {
+      operation: body.operation,
+      revision: 2,
+      change: body.change,
+      digest: 'b'.repeat(64),
+      released_at: '2026-12-31T01:00:00Z',
+    }
+    throw new Error('offline')
+  })
+  const first = page()
+  fireEvent.click(await screen.findByRole('button', { name: '新增一级行业' }))
+  fill('名称', '设施运维')
+  fill('含义', '设施的持续运行和维护服务')
+  fill('适用边界', '不含设备生产')
+  click('保存草稿')
+  fireEvent.click(await screen.findByRole('button', { name: '预览变更' }))
+  fireEvent.click(await screen.findByRole('button', { name: '确认发布' }))
+  expect(await screen.findByText(/结果待核/)).toBeVisible()
+  first.unmount()
+  page()
+  fireEvent.click(await screen.findByRole('button', { name: '查回本次结果' }))
+  expect(await screen.findByText(/已发布第 2 版/)).toBeVisible()
+  expect(writes).toEqual([base + '/draft', base + '/publish'])
+})

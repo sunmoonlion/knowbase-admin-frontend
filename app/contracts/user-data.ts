@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { option } from './classification'
 
 // 管理端看用户资料（后端 /api/admin/v1/user-data，SDD 0044 第四节）。答复一律过 zod。
 
@@ -17,7 +18,9 @@ export const adminVocabularySchema = z.object({
     doc_types: z.record(z.string(), z.object({ name: z.string(), class: z.string() })),
     editions: z.record(z.string(), z.string()),
     topics: z.record(z.string(), z.string()),
-    industries: z.array(z.string()),
+    classification_revision: z.number().int().positive(),
+    industries: z.array(option),
+    specialties: z.array(option.extend({ industry: z.string() })),
     languages: z.record(z.string(), z.string()),
     formats: z.record(z.string(), z.string()),
   }),

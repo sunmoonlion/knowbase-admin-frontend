@@ -85,6 +85,21 @@
     "maintain_object": [
       "knowbase.knowledge"
     ],
+    "classification_overview": [
+      "knowbase.knowledge"
+    ],
+    "classification_draft": [
+      "knowbase.knowledge"
+    ],
+    "classification_receipt": [
+      "knowbase.knowledge"
+    ],
+    "classification_preview": [
+      "knowbase.knowledge"
+    ],
+    "classification_publish": [
+      "knowbase.knowledge"
+    ],
     "audit_records": [
       "knowbase.audit"
     ],
@@ -126,5 +141,5 @@
       "knowbase.erase"
     ]
   },
-  "version": "3923fb72466ccc57974695e195574ac1a3fd3a86dd76cd413cb3bc24266331f8"
+  "version": "dfba0baa5c6bcd7cac3bbfd109861afac1d0301b9084afd17ea2579aee15910c"
 }

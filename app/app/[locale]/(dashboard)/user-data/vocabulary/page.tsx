@@ -1,4 +1,4 @@
-import { rolesForPage } from '@/lib/staff-access'
+import { canPerform, rolesForPage } from '@/lib/staff-access'
 import type { Metadata } from 'next'
 import { getTranslations } from 'next-intl/server'
 
@@ -14,9 +14,16 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 // 词表维护（SDD 0044 第四节、0049 第二节）
-export default async function Page({ params }: { params: Promise<{ locale: string }> }) {
+export default async function Page({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ locale: string }>
+  searchParams: Promise<{ revision?: string | string[] }>
+}) {
   const { locale } = await params
-  await requireAnyRole(locale, rolesForPage('user-data-vocabulary'))
+  const { revision } = await searchParams
+  const session = await requireAnyRole(locale, rolesForPage('user-data-vocabulary'))
   const t = await getTranslations('userData.vocabulary')
   return (
     <div>
@@ -24,7 +31,17 @@ export default async function Page({ params }: { params: Promise<{ locale: strin
         <h1 className="text-2xl font-semibold">{t('title')}</h1>
         <p className="text-muted-foreground">{t('lead')}</p>
       </div>
-      <VocabularyPanel />
+      <VocabularyPanel
+        editor={
+          canPerform(session.user.roles, 'classification_overview')
+            ? {
+                csrfToken: session.csrf_token,
+                actor: session.user.actor_id,
+                revision: Array.isArray(revision) ? revision.join(',') : revision,
+              }
+            : null
+        }
+      />
     </div>
   )
 }

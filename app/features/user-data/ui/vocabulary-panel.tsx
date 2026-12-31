@@ -5,15 +5,15 @@ import { useTranslations } from 'next-intl'
 import { useVocabulary } from '../api/user-data'
 import { byVersion, typeName } from '../model/user-data'
 
-// 词表维护（0044 第四节、0049 第二节）：词表在代码里，带版本号；只加取值不升版本，
-// 改名、删除、改词义才升，同时重新生成契约。这里看现行的类型枚举、版本，和描述按版本、
-// 确认状态的分布：用旧词表的描述不参与解析，要用户重新确认。
-export function VocabularyPanel() {
+import { ClassificationPanel, type EditorSession } from './classification-panel'
+
+export function VocabularyPanel({ editor }: { editor: EditorSession | null }) {
   const t = useTranslations('userData.vocabulary')
   const vocabulary = useVocabulary()
   const data = vocabulary.data
   return (
     <div className="space-y-6">
+      {editor ? <ClassificationPanel {...editor} /> : null}
       {vocabulary.isPending ? <p className="crud-state">{t('loading')}</p> : null}
       {vocabulary.isError ? (
         <p role="alert" className="crud-error">
@@ -81,7 +81,12 @@ export function VocabularyPanel() {
             <h3 className="font-medium">{t('topics')}</h3>
             <p className="text-sm">{Object.values(data.vocabulary.topics).join('、')}</p>
             <h3 className="font-medium">{t('industries')}</h3>
-            <p className="text-sm">{data.vocabulary.industries.join('、')}</p>
+            <p className="text-sm">
+              {data.vocabulary.industries
+                .filter((n) => n.active)
+                .map((n) => n.label)
+                .join('、')}
+            </p>
           </section>
         </>
       ) : null}
