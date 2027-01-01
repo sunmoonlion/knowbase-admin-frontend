@@ -10,6 +10,14 @@ export const usageSchema = z.object({
   ),
 })
 
+export const memberRule = z.object({
+  label: z.string().min(1),
+  description: z.string().min(1),
+  publications: z.array(z.string()).min(1),
+  roles: z.record(z.string(), z.string().min(1)),
+  number_scope: z.array(z.string()),
+  match: z.record(z.string(), z.record(z.string(), z.string())),
+})
 export const adminVocabularySchema = z.object({
   version: z.number().int(),
   vocabulary: z.object({
@@ -23,6 +31,12 @@ export const adminVocabularySchema = z.object({
     specialties: z.array(option.extend({ industry: z.string() })),
     languages: z.record(z.string(), z.string()),
     formats: z.record(z.string(), z.string()),
+  }),
+  members: z.object({
+    source: z.literal('knowbase.member'),
+    revision: z.string().min(1),
+    digest: z.string().regex(/^[a-f0-9]{64}$/),
+    rules: z.record(z.string(), memberRule).refine((r) => Object.keys(r).length > 0),
   }),
   publication: z.object({
     source: z.literal('knowbase.publication'),

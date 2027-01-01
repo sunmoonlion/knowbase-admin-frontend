@@ -1,7 +1,10 @@
 'use client'
 
 import { useState } from 'react'
-import { useOrigin, type Scope, type Source } from '../api/origin'
+import type { Scope } from '../api/review'
+import { ReviewNotice, ReviewLookup } from './review-lookup'
+import { useOrigin } from '../api/origin'
+import type { Source } from '../model/source'
 
 import { identityField } from '@/lib/identity-field'
 
@@ -19,23 +22,7 @@ export function OriginPanel({ zh, ...scope }: Scope & { zh: boolean }) {
     correction: t('正式更正', 'Correction'),
     return: t('退回来源补证', 'Return for evidence'),
   }
-  const messages = {
-    unknown: t(
-      '结果待核。请查回原操作，勿重复提交。',
-      'Check the existing receipt before continuing.',
-    ),
-    storage: t('不能保留操作号，尚未提交。', 'Cannot retain the receipt number. Nothing was sent.'),
-    invalid: t('请按来源规则核对证据及缺项。', 'Check the missing terms and evidence.'),
-    changed: t(
-      '未通过复核。请从原待办重新核对来源、修订与领办人。',
-      'Reopen this case to check the source, revision and assignment.',
-    ),
-    unavailable: t(
-      '暂未查到可见回执，请保留原操作号。',
-      'No visible receipt. Keep the original number.',
-    ),
-  }
-  const notice = problem && <p role="alert">{messages[problem]}</p>
+  const notice = <ReviewNotice problem={problem} zh={zh} />
   const name = (k: string) => identityField(k, zh)
   if (result)
     return (
@@ -59,40 +46,13 @@ export function OriginPanel({ zh, ...scope }: Scope & { zh: boolean }) {
     )
   if (pending || !scope.id)
     return (
-      <details open={!!pending} className="min-w-0 text-sm">
-        <summary className="min-h-9 cursor-pointer">
-          {t('查回出处核对结果', 'Look up a source review')}
-        </summary>
-        <form
-          className="space-y-2"
-          onSubmit={(e) => {
-            e.preventDefault()
-            void state.lookup(String(new FormData(e.currentTarget).get('operation')).trim())
-          }}
-        >
-          {pending && (
-            <p className="wrap-anywhere">
-              {t('结果待核，勿重交。操作号', 'Pending. Do not resubmit. Receipt')} {pending}
-            </p>
-          )}
-          {notice}
-          <label>
-            {t('操作号', 'Receipt')}
-            <input
-              className={field}
-              name="operation"
-              key={pending ?? ''}
-              defaultValue={pending ?? ''}
-              required
-              readOnly={!!pending}
-            />
-          </label>
-          <button className={btn} disabled={busy}>
-            {t('查回原操作', 'Look up receipt')}
-          </button>
-        </form>
-      </details>
+      <ReviewLookup
+        state={state}
+        zh={zh}
+        title={t('查回出处核对结果', 'Look up a source review')}
+      />
     )
+  if (problem === 'changed') return notice
   if (query.isError)
     return (
       <p role="alert">

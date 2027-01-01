@@ -7,6 +7,7 @@ import { filterNavigationByRoles } from '@/lib/navigation'
 import { ReadingIndexes } from './reading-indexes'
 import { ReadingDecision } from './reading-decision'
 import { QualityPanel } from './quality-panel'
+import { MemberPanel } from './member-panel'
 import { OriginPanel } from './origin-panel'
 import { useDesk } from '../api/use-desk'
 import {
@@ -35,6 +36,7 @@ const events: Record<string, string[]> = {
   assign: ['分派', 'Assigned'],
   revoked: ['退回待领', 'Returned'],
   resolved: ['已办结', 'Resolved'],
+  deferred: ['保留待核', 'Pending review'],
   returned: ['退回来源', 'Returned to source'],
   supplemented: ['收到补件', 'Supplement received'],
 }
@@ -60,15 +62,13 @@ export function DataDesk({ locale, initial }: { locale: string; initial: Identit
   const title = (row: Row) =>
     zh
       ? row.label
-      : row.kind === 'origin'
-        ? 'Check source evidence'
-        : row.kind === 'quality'
-          ? 'Reading quality review'
-          : row.kind === 'return'
-            ? 'Source returned for review'
-            : row.area === 'supply'
-              ? 'Collection failure'
-              : 'Text index failure'
+      : {
+          origin: 'Check source evidence',
+          members: 'Review records in a table',
+          quality: 'Reading quality review',
+          return: 'Source returned for review',
+          job: row.area === 'supply' ? 'Collection failure' : 'Text index failure',
+        }[row.kind]
   const link = filterNavigationByRoles(
     desk.session.governance?.current ? [desk.session.governance.current] : [],
   )
@@ -127,6 +127,22 @@ export function DataDesk({ locale, initial }: { locale: string; initial: Identit
     expired: t('登录已失效。', 'Your session has expired.'),
   }
   const detail = desk.focus
+  const intake = desk.session.governance?.current === 'knowbase.intake'
+  const review =
+    intake && desk.user && detail?.row.area === 'governance' && detail.row.action === 'detail'
+      ? {
+          actor: desk.user.actor,
+          csrf: desk.user.csrf,
+          zh,
+          id: detail.row.id,
+          revision: detail.row.revision,
+        }
+      : null
+  const ReviewPanel =
+    detail &&
+    { origin: OriginPanel, members: MemberPanel, quality: QualityPanel, job: null, return: null }[
+      detail.row.kind
+    ]
   const navigation = (
     <nav aria-label={t('管理导航', 'Administration navigation')} className="space-y-4 p-4 text-sm">
       <div className="text-muted-foreground">{t('工作台', 'Workspace')}</div>
@@ -268,9 +284,10 @@ export function DataDesk({ locale, initial }: { locale: string; initial: Identit
               )}
             </p>
           )}
-          {!detail && desk.session.governance?.current === 'knowbase.intake' && (
+          {!detail && intake && (
             <Fragment key={desk.user.actor}>
               <OriginPanel actor={desk.user.actor} csrf={desk.user.csrf} zh={zh} />
+              <MemberPanel actor={desk.user.actor} csrf={desk.user.csrf} zh={zh} />
               <ReadingDecision actor={desk.user.actor} zh={zh} />
             </Fragment>
           )}
@@ -444,49 +461,26 @@ export function DataDesk({ locale, initial }: { locale: string; initial: Identit
                 {label(detail.row.area)} · {detail.row.id} · {t('修订', 'Revision')}{' '}
                 {detail.row.revision} · {time(detail.row.due_at)}
               </p>
-              {detail.row.kind === 'origin' &&
-                detail.row.area === 'governance' &&
-                detail.row.action === 'detail' &&
-                desk.session.governance?.current === 'knowbase.intake' && (
-                  <OriginPanel
-                    key={[desk.user.actor, detail.row.id, detail.row.revision].join('/')}
-                    actor={desk.user.actor}
-                    csrf={desk.user.csrf}
-                    id={detail.row.id}
-                    revision={detail.row.revision}
-                    zh={zh}
-                  />
-                )}
-              {detail.row.kind === 'quality' &&
-                detail.row.area === 'governance' &&
-                detail.row.action === 'detail' &&
-                desk.session.governance?.current === 'knowbase.intake' && (
-                  <QualityPanel
-                    key={[desk.user.actor, detail.row.id, detail.row.revision].join('/')}
-                    csrf={desk.user.csrf}
-                    actor={desk.user.actor}
-                    id={detail.row.id}
-                    revision={detail.row.revision}
-                    zh={zh}
-                  />
-                )}
+              {review && ReviewPanel && (
+                <ReviewPanel
+                  key={[review.actor, review.id, review.revision].join('/')}
+                  {...review}
+                />
+              )}
               {detail.row.kind === 'return' &&
                 detail.data.source_review &&
                 desk.session.supply?.current === 'knowfeed.collect_ops' && (
                   <SourceEvidence data={detail.data.source_review} zh={zh} />
                 )}
-              {detail.row.kind === 'job' &&
-                detail.row.area === 'governance' &&
-                detail.row.action === 'detail' &&
-                desk.session.governance?.current === 'knowbase.intake' && (
-                  <ReadingIndexes
-                    key={desk.user.actor + '/' + detail.row.id + '/' + detail.row.revision}
-                    actor={desk.user.actor}
-                    csrf={desk.user.csrf}
-                    zh={zh}
-                    caseId={detail.row.id}
-                  />
-                )}
+              {review && detail.row.kind === 'job' && (
+                <ReadingIndexes
+                  key={[review.actor, review.id, review.revision].join('/')}
+                  actor={review.actor}
+                  csrf={review.csrf}
+                  zh={zh}
+                  caseId={review.id}
+                />
+              )}
               {detail.row.kind === 'job' &&
                 detail.row.area === 'supply' &&
                 detail.data.source_id && (

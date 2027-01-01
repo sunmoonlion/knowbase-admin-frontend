@@ -58,6 +58,21 @@ describe('user data panels', () => {
           languages: {},
           formats: {},
         },
+        members: {
+          source: 'knowbase.member',
+          revision: '1',
+          digest: 'a'.repeat(64),
+          rules: {
+            measurement: {
+              label: '单次观测',
+              description: '核实观测站和时点',
+              publications: ['observation'],
+              roles: { originator: '观测站' },
+              number_scope: ['originator'],
+              match: {},
+            },
+          },
+        },
         publication: {
           source: 'knowbase.publication',
           revision: valid ? '2' : '',
@@ -79,10 +94,13 @@ describe('user data panels', () => {
     page(<VocabularyPanel editor={null} />)
     if (valid) {
       const panel = await screen.findByRole('region', { name: '知识身份规则' })
-      fireEvent.click(screen.getByText(/独立发布的观测/))
+      fireEvent.click(screen.getByText(/独立发布的观测/, { selector: 'summary' }))
       expect(panel).toHaveTextContent('观测时点')
       expect(panel).toHaveTextContent('口径')
       expect(panel).toHaveTextContent('knowbase.publication')
+      fireEvent.click(screen.getByText(/单次观测/))
+      expect(panel).toHaveTextContent('knowbase.member')
+      expect(panel).toHaveTextContent('观测站')
       expect(panel.querySelector('input,button')).toBeNull()
     } else expect(await screen.findByRole('alert')).toHaveTextContent('没取到词表')
     expect(load).toHaveBeenCalledTimes(1)

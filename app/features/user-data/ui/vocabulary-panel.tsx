@@ -56,12 +56,34 @@ export function VocabularyPanel({ editor }: { editor: EditorSession | null }) {
                 {rule.relations && <p className="text-sm">{t('relations')}</p>}
               </details>
             ))}
-            <details>
-              <summary className="cursor-pointer py-3 text-sm">
-                SHA-256 · {data.publication.digest.slice(0, 12)}
-              </summary>
-              <code className="break-all">{data.publication.digest}</code>
-            </details>
+            <h3 className="font-medium">{zh ? '表内事实' : 'Records in a publication'}</h3>
+            <p>
+              {data.members.source} · {t('ruleVersion', { version: data.members.revision })}
+            </p>
+            {Object.entries(data.members.rules).map(([code, rule]) => (
+              <details key={code} className="border-t">
+                <summary className="cursor-pointer py-3 font-medium">
+                  {rule.label} · {code}
+                </summary>
+                <p>{rule.description}</p>
+                <p>
+                  {rule.publications.map((k) => data.publication.rules[k]?.label ?? k).join(' · ')}
+                </p>
+                <p>{Object.values(rule.roles).join(' · ')}</p>
+                <p>
+                  {zh ? '原始编号的有效范围' : 'Scope of original number'} ·{' '}
+                  {rule.number_scope.map((key) => rule.roles[key]).join(' · ')}
+                </p>
+              </details>
+            ))}
+            {[data.publication, data.members].map((release) => (
+              <details key={release.source}>
+                <summary className="cursor-pointer py-3 text-sm">
+                  {release.source} · SHA-256 · {release.digest.slice(0, 12)}
+                </summary>
+                <code className="break-all">{release.digest}</code>
+              </details>
+            ))}
           </section>
           <section className="reference-card" aria-label={t('distribution')}>
             <h2>{t('distribution')}</h2>
