@@ -8,6 +8,7 @@ import {
   overviewSchema,
   previewSchema,
   releaseSchema,
+  referencesSchema,
   type Preview,
 } from '@/contracts/classification'
 import { ApiClientError, requestJson } from '@/lib/api/client'
@@ -40,6 +41,21 @@ export function useOverview(actor: string, revision?: string) {
   })
 }
 
+export function useReferences(actor: string, revision: number, code: string) {
+  return useQuery({
+    queryKey: ['knowbase', 'user-data', 'classification', actor, revision, code],
+    queryFn: async () => {
+      const result = await readJson(
+        referencesSchema,
+        base + '/nodes/' + encodeURIComponent(code) + '?revision=' + revision,
+      )
+      if (result.revision !== revision || result.code !== code) throw new Error()
+      return result
+    },
+    retry: false,
+  })
+}
+
 // Mount only once the authenticated overview is available. Never store the form or credentials.
 export function useCommands(actor: string, csrfToken: string, close: () => void) {
   const key = 'classification.pending.' + actor
@@ -65,11 +81,11 @@ export function useCommands(actor: string, csrfToken: string, close: () => void)
     setPending(null)
     if (sessionStorage.getItem(key) === id) sessionStorage.removeItem(key)
   }
-  function done(data: Result) {
+  async function done(data: Result) {
     settle(data.operation)
     setResult(data)
     close()
-    void client.invalidateQueries({ queryKey: ['knowbase', 'user-data'] })
+    await client.invalidateQueries({ queryKey: ['knowbase', 'user-data'] })
   }
   async function run(job: () => Promise<void>) {
     if (lock.current) return
@@ -89,7 +105,7 @@ export function useCommands(actor: string, csrfToken: string, close: () => void)
         if (!z.uuid().safeParse(id).success || (pending && id !== pending)) throw new Error()
         const data = await readJson(receipt, base + '/receipts/' + id)
         if (data.operation !== id) throw new Error()
-        done(data)
+        await done(data)
       } catch {
         setProblem('missing')
       }
@@ -131,7 +147,7 @@ export function useCommands(actor: string, csrfToken: string, close: () => void)
         const data = (action === 'draft' ? draftSchema : releaseSchema).parse(response)
         if (data.operation !== operation || ('revision' in data && data.change !== body.change))
           throw new Error()
-        done(data)
+        await done(data)
       } catch (e) {
         if (
           e instanceof ApiClientError &&

@@ -167,6 +167,18 @@
     }
   },
   "classification": {
+    "checking": "正在核对办理结果",
+    "chooseBranch": "专业分类",
+    "allIndustries": "全部行业",
+    "expandNode": "展开 {name}",
+    "collapseNode": "收起 {name}",
+    "returnBranch": "返回分支",
+    "siblingOrder": "同级顺序第 {n} 位",
+    "nodeHistory": "本项发布历史",
+    "nodeRevision": "第 {n} 版",
+    "branchScope": "现有引用，按本版范围含启用的下级",
+    "pick": "选择一项查看详情，展开分支可查看下级。",
+    "noNode": "本版没有这个编码。",
     "title": "行业与专业分类",
     "lookupVersion": "历史发布号",
     "history": "查看历史版本",

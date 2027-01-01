@@ -39,11 +39,11 @@ const current = {
   sync: [],
   drafts: [],
 }
-function page() {
+function page(initialCode?: string) {
   return render(
     <NextIntlClientProvider locale="zh-CN" messages={messages} timeZone="Asia/Shanghai">
       <QueryClientProvider client={new QueryClient()}>
-        <ClassificationPanel csrfToken="csrf" actor="test" />
+        <ClassificationPanel csrfToken="csrf" actor="test" initialCode={initialCode} />
       </QueryClientProvider>
     </NextIntlClientProvider>,
   )
@@ -67,6 +67,7 @@ it('行业级仅能建议新行业，允许在本行业添加专业', async () =
   expect(screen.queryByRole('button', { name: '新增一级行业' })).toBeNull()
   expect(screen.queryByRole('button', { name: '编辑行业' })).toBeNull()
   expect(screen.queryByRole('button', { name: '编辑市场规则' })).toBeNull()
+  click('银行')
   click('新增专业')
   expect(screen.getByLabelText('名称')).toHaveValue('')
 })
@@ -74,7 +75,9 @@ it('发布失联，刷新后按原请求查回，不再提交', async () => {
   const writes: string[] = []
   let draft: Record<string, unknown> | undefined
   let published: Record<string, unknown> | undefined
+  let recovered = false
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    if (url === base && recovered) return new Response(null, { status: 503 })
     if (url === base)
       return Response.json({ ...current, drafts: draft ? [{ ...draft, mine: true }] : [] })
     if (url === base + '/preview/' + draft?.operation)
@@ -86,7 +89,10 @@ it('发布失联，刷新后按原请求查回，不再提交', async () => {
         digest: 'a'.repeat(64),
         impact: { research: 0, assigned: 0, requests: 0 },
       })
-    if (url === base + '/receipts/' + published?.operation) return Response.json(published)
+    if (url === base + '/receipts/' + published?.operation) {
+      recovered = true
+      return Response.json(published)
+    }
     expect(init.method).toBe('POST')
     expect(new Headers(init.headers).get('X-CSRF-Token')).toBe('csrf')
     writes.push(url)
@@ -128,6 +134,9 @@ it('发布失联，刷新后按原请求查回，不再提交', async () => {
   page()
   fireEvent.click(await screen.findByRole('button', { name: '查回本次结果' }))
   expect(await screen.findByText(/已发布第 2 版/)).toBeVisible()
+  expect(await screen.findByText(messages.classification.readFailed)).toBeVisible()
+  expect(screen.getByText(/已发布第 2 版/)).toHaveTextContent(String(published?.operation))
+  expect(screen.queryByRole('button', { name: '预览变更' })).toBeNull()
   expect(writes).toEqual([base + '/draft', base + '/publish'])
 })
 
@@ -192,4 +201,51 @@ it('按服务端试算展示同一份资料的组内和跨组判定', async () =
   page()
   const sample = await screen.findByRole('region', { name: '同一份资料的归属试算' })
   expect(sample).toHaveTextContent('跨组条件 · 非银行金融 + 银行 / 授信评估 · 查不到')
+})
+
+it('同名专业按行业分树，返回分支与新增下级都保留上级和行业', async () => {
+  const node = industry
+  const insurance = { ...industry, code: 'ind_0022', label: '非银行金融' }
+  const credit = { ...node, code: 'spc_0001', label: '授信', industry: industry.code }
+  const child = { ...credit, code: 'spc_0002', label: '分析', parent: credit.code }
+  const other = { ...credit, code: 'spc_0003', label: child.label, industry: insurance.code }
+  const reads: string[] = []
+  vi.stubGlobal('fetch', async (url: string) => {
+    if (url === base)
+      return Response.json({
+        ...current,
+        definition: { industries: [industry, insurance], specialties: [other, child, credit] },
+      })
+    reads.push(url)
+    return Response.json({ revision: 1, code: child.code, history: [1], impact: { assigned: 4 } })
+  })
+  const first = page()
+  const service = await screen.findByLabelText('专业分类')
+  fireEvent.change(service, { target: { value: industry.code } })
+  expect(screen.queryByRole('button', { name: '银行 / 授信 / 分析' })).toBeNull()
+  click('展开 银行 / 授信')
+  click('银行 / 授信 / 分析')
+  expect(await screen.findByText('已归入的服务资料 · 4')).toBeVisible()
+  expect(screen.getByRole('link', { name: '第 1 版' })).toHaveAttribute(
+    'href',
+    '?revision=1&node=spc_0002',
+  )
+  click('返回分支')
+  expect(screen.getByRole('button', { name: '银行 / 授信 / 分析' })).toHaveFocus()
+  click('银行 / 授信 / 分析')
+  click('新增下级')
+  expect(screen.getByLabelText('上级')).toHaveValue(child.code)
+  expect(screen.getByRole('heading', { name: /银行 \/ 授信 \/ 分析/ })).toBeVisible()
+  expect(reads.every((u) => u === base + '/nodes/spc_0002?revision=1')).toBe(true)
+  click(messages.classification.cancel)
+  click('返回分支')
+  expect(screen.getByLabelText('专业分类')).toHaveValue(industry.code)
+  fill(messages.classification.search, '不存在')
+  expect(screen.getByText(messages.classification.none)).toBeVisible()
+  expect(screen.queryByText('已归入的服务资料 · 4')).toBeNull()
+  first.unmount()
+  page(child.code)
+  await screen.findByText('已归入的服务资料 · 4')
+  click('返回分支')
+  expect(screen.getByRole('button', { name: '银行 / 授信 / 分析' })).toHaveFocus()
 })

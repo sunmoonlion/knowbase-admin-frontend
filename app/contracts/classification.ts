@@ -54,16 +54,23 @@ export const draftSchema = edit.extend({
   version,
   suggestion: z.boolean(),
 })
+const impact = z.object({
+  research: z.number().optional(),
+  assigned: z.number().optional(),
+  requests: z.number().optional(),
+})
+export const referencesSchema = z.object({
+  revision: version,
+  code: z.string(),
+  history: z.array(version),
+  impact,
+})
 export const previewSchema = edit.extend({
   example,
   change: z.uuid(),
   digest,
   previous: z.union([industry, specialty, dimension]).nullable(),
-  impact: z.object({
-    research: z.number().optional(),
-    assigned: z.number().optional(),
-    requests: z.number().optional(),
-  }),
+  impact,
 })
 export const releaseSchema = z.object({
   operation: z.uuid(),

@@ -167,6 +167,18 @@
     }
   },
   "classification": {
+    "checking": "Checking the result",
+    "chooseBranch": "Specialties by industry",
+    "allIndustries": "All industries",
+    "expandNode": "Expand {name}",
+    "collapseNode": "Collapse {name}",
+    "returnBranch": "Return to branch",
+    "siblingOrder": "Position among siblings · {n}",
+    "nodeHistory": "Releases that changed this entry",
+    "nodeRevision": "Revision {n}",
+    "branchScope": "Current references including active descendants in this revision",
+    "pick": "Choose an entry for details. Expand a branch to see child entries.",
+    "noNode": "This code does not exist in this revision.",
     "title": "Industries and specialties",
     "lookupVersion": "Previous release number",
     "history": "View release",

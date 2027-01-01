@@ -19,10 +19,10 @@ export default async function Page({
   searchParams,
 }: {
   params: Promise<{ locale: string }>
-  searchParams: Promise<{ revision?: string | string[]; view?: string | string[] }>
+  searchParams: Promise<{ revision?: string | string[]; node?: string; view?: string | string[] }>
 }) {
   const { locale } = await params
-  const { revision, view } = await searchParams
+  const { revision, node, view } = await searchParams
   const work = view === 'definitions' || view === 'mappings'
   const meanings = work || view === 'meanings' || view === 'imports'
   const session = await requireAnyRole(locale, rolesForPage('user-data-vocabulary'))
@@ -66,6 +66,7 @@ export default async function Page({
               ? {
                   csrfToken: session.csrf_token,
                   actor: session.user.actor_id,
+                  initialCode: typeof node === 'string' ? node : undefined,
                   revision: Array.isArray(revision) ? revision.join(',') : revision,
                 }
               : null
