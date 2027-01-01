@@ -2,7 +2,13 @@
 
 import { useState } from 'react'
 import { useNow, useTranslations } from 'next-intl'
-import type { Command, Effect, Mandate, Review } from '@/contracts/disposal'
+import {
+  reference,
+  type Command,
+  type Effect,
+  type Mandate,
+  type Review,
+} from '@/contracts/disposal'
 import { DisposalSteps, Moment } from '@/components/common/disposal-steps'
 
 const field =
@@ -78,7 +84,7 @@ export function SpecialDecision({
     : !!effect &&
       (effect === 'release' || erase) &&
       !!within &&
-      (verifying || /^[\p{L}\p{N}_./-]{1,96}$/u.test(authority.trim()))
+      (verifying || reference.safeParse(authority.trim()).success)
   const common = { revision: view.revision, preview: view.preview }
   return (
     <section aria-label={t('exceptional')} className="space-y-3 border-t pt-3">

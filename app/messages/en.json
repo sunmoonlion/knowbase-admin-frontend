@@ -516,7 +516,28 @@
         "approve": "Approve this disposal",
         "execute": "Execute approved disposal",
         "return_special": "Return for review",
-        "resume": "Resume outstanding steps"
+        "resume": "Resume outstanding steps",
+        "supplement": "Add evidence",
+        "retain": "Keep on hold",
+        "proceed": "Submit authorized actions",
+        "remove": "Moved to bin",
+        "expire": "Retention period ended",
+        "clear": "Owner requested erasure",
+        "restore": "Restored by owner",
+        "stop": "Pending steps stopped by owner",
+        "settle": "Steps reconciled"
+      },
+      "hold": {
+        "title": "Review retention",
+        "next": "Next review",
+        "until": "Next review (Beijing time)",
+        "later": "Choose a time after both the current time and the scheduled review.",
+        "choose": "Review decision",
+        "ref": "Evidence reference",
+        "due": "Original retention deadline",
+        "blocked": "Review is pending or eligibility is unresolved. Reopen this case to check again after recording evidence or extending the hold.",
+        "verify": "I checked the deletion decision and each version. Erased originals cannot be recovered.",
+        "follow": "Reopen the same case to continue. A review deadline does not trigger erasure."
       }
     }
   },

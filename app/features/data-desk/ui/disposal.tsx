@@ -18,6 +18,7 @@ import {
 } from '@/contracts/disposal'
 import { AdminReadError, readJson } from '@/lib/api/read-json'
 import { useRecorded, denied } from '@/lib/api/use-recorded'
+import { RetentionNote, RetentionReview } from './retention-review'
 import { SpecialDecision, Terms } from './special-decision'
 import { DisposalSteps } from '@/components/common/disposal-steps'
 import { formatBytes } from '@/lib/format-bytes'
@@ -70,6 +71,12 @@ function Trace({ id, account, proof }: { id: string; account: string; proof?: Re
             {t('decision.' + proof.action)} {proof.value ? t('value.' + proof.value) : ''} ·{' '}
             {t('versions')} {proof.versions.join(', ')}
           </p>
+          {proof.note && (
+            <>
+              <RetentionNote note={proof.note} />
+              {proof.state === 'held' && <p>{t('hold.follow')}</p>}
+            </>
+          )}
           {proof.mandate && (
             <Terms
               term={proof.mandate}
@@ -91,8 +98,9 @@ function Trace({ id, account, proof }: { id: string; account: string; proof?: Re
             <ol>
               {query.data.updates.map((event) => (
                 <li key={event.revision}>
-                  {t('revision', { revision: event.revision })} · {t('state.' + event.state)}
-                  {event.action === 'expired' && ' · ' + t('approvalEnded')} ·{' '}
+                  {t('revision', { revision: event.revision })} · {t('state.' + event.state)} ·{' '}
+                  {event.action === 'expired' ? t('approvalEnded') : t('decision.' + event.action)}{' '}
+                  ·{' '}
                   {format.dateTime(new Date(event.at), {
                     dateStyle: 'medium',
                     timeStyle: 'medium',
@@ -216,6 +224,16 @@ export function DisposalPanel({ user, duty, target }: Props) {
                   r.case === target.id &&
                   r.action === cmd.action &&
                   (!cmd.value || cmd.value === r.value) &&
+                  (!('reference' in cmd) ||
+                    (r.record === query.data?.record &&
+                      r.note?.reference === cmd.reference &&
+                      r.note.reason === cmd.reason &&
+                      r.note.action === cmd.action &&
+                      r.note.operation === r.operation &&
+                      (cmd.action === 'retain'
+                        ? !!r.note.next_review &&
+                          Date.parse(r.note.next_review) === Date.parse(cmd.next_review)
+                        : !r.note.next_review))) &&
                   (!('effect' in cmd) ||
                     (!!r.mandate &&
                       r.mandate.effect === cmd.effect &&
@@ -299,7 +317,9 @@ function Impact({
           {t('value.' + l.value)} · {l.record}
         </p>
       ))}
-      {exceptional ? (
+      {view.source === 'retention_review' ? (
+        <RetentionReview view={view} busy={busy} submit={submit} />
+      ) : exceptional ? (
         view.special ? (
           <SpecialDecision view={view} submit={submit} busy={busy} />
         ) : (

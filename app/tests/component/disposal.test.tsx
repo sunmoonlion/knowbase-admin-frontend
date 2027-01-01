@@ -22,6 +22,7 @@ const view = {
   record_revision: null,
   limits: [],
   special: null,
+  retention: null,
   version: 2,
   versions: [1, 2].map((version) => ({
     version,
@@ -128,6 +129,7 @@ it('处置按原号查回后最新状态 503 保留本人回执，权限失效�
         action: 'reading',
         state: 'restricted',
         value: 'text',
+        note: null,
         mandate: null,
         versions: [2],
       })
@@ -197,6 +199,7 @@ it('恢复只针对原决定，办完按处置号查看历史', async () => {
         next_case: null,
         versions: [2],
         value: 'text',
+        note: null,
         mandate: null,
       })
     }
@@ -292,6 +295,7 @@ it('独立审批可缩到解除关系，查回时只用审批原号，撤岗不�
         state: 'approved',
         value: null,
         versions: [2],
+        note: null,
         mandate: { ...application, effect: 'release', operation: writes[0].operation },
       })
     return reply({}, status)
@@ -367,3 +371,144 @@ it.each([true, false])('执行锁定批准号，过期或依赖变化只准退�
     },
   ])
 })
+
+const held = {
+  ...view,
+  record: other,
+  record_revision: 2,
+  source: 'retention_review',
+  reason: 'retention',
+  retention: {
+    origin: 'expire',
+    due: at,
+    next_review: at,
+    can_proceed: false,
+    plans: [
+      { version: 1, effect: 'release', reasons: ['purchase'] },
+      { version: 2, effect: 'review', reasons: ['processing'] },
+    ],
+    notes: [],
+  },
+}
+it('保留复核沿原记录补证、改期，回包中断查回后状态失联仍保留凭据', async () => {
+  const writes: Record<string, string>[] = []
+  let code = 503
+  vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
+    if (init.method === 'POST') {
+      writes.push(JSON.parse(String(init.body)))
+      throw new TypeError('lost')
+    }
+    if (path === api + '/' + id + '?revision=2') return reply(held)
+    const sent = writes[0]
+    if (sent && path === api + '/receipts/' + sent.operation)
+      return reply({
+        case: id,
+        record: other,
+        operation: sent.operation,
+        next_case: null,
+        revision: 3,
+        action: 'retain',
+        state: 'held',
+        at,
+        versions: [1, 2],
+        value: null,
+        mandate: null,
+        note: {
+          operation: sent.operation,
+          action: 'retain',
+          at,
+          reason: 'rights',
+          reference: 'case-201',
+          next_review: sent.next_review,
+        },
+      })
+    if (code === 200)
+      return reply({
+        record: other,
+        revision: 3,
+        state: 'held',
+        steps: [],
+        updates: [
+          { action: 'retain', at, revision: 3, state: 'held' },
+          { action: 'expire', at, revision: 2, state: 'held' },
+          { action: 'remove', at, revision: 1, state: 'recycled' },
+        ],
+      })
+    return reply({}, code)
+  })
+  open('erase')
+  expect(await screen.findByText('复核保留依据')).toBeVisible()
+  expect(screen.queryByLabelText('处置动作')).toBeNull()
+  expect(screen.queryByRole('option', { name: '提交获准处置' })).toBeNull()
+  await choose('复核决定', 'retain')
+  await choose('决定依据', 'rights')
+  await choose('依据编号', 'case-201')
+  await choose('下次复查时间（北京时间）', '2026-03-24T01:02')
+  expect(screen.getByRole('button', { name: '确认继续保留' })).toBeDisabled()
+  await choose('下次复查时间（北京时间）', '2099-12-31T08:45')
+  await click('确认继续保留')
+  expect(await screen.findByText(/未收到确认/)).toBeVisible()
+  expect(writes).toEqual([
+    {
+      operation: expect.any(String),
+      revision: 2,
+      preview: view.preview,
+      action: 'retain',
+      reason: 'rights',
+      reference: 'case-201',
+      next_review: '2099-12-31T00:45:00.000Z',
+    },
+  ])
+  await click('查回处置记录')
+  expect(await screen.findByText(/最新处置进度暂时不可用/)).toBeVisible()
+  expect(screen.getByText('case-201')).toBeVisible()
+  code = 200
+  await click('重查当前状态')
+  expect(await screen.findByText(/修订 2 · 保留待核 · 到期复核/)).toBeVisible()
+  code = 403
+  await click('重查当前状态')
+  await waitFor(() => expect(screen.queryByText('case-201')).toBeNull())
+  expect(writes).toHaveLength(1)
+})
+
+it.each(['supplement', 'proceed'])(
+  '复核只提交当前决定，不替责任端选择清除目标 %s',
+  async (action) => {
+    const writes: Record<string, string>[] = []
+    vi.stubGlobal('fetch', async (_path: string, init: RequestInit) => {
+      if (init.method === 'POST') {
+        writes.push(JSON.parse(String(init.body)))
+        return reply({}, 409)
+      }
+      return reply({
+        ...held,
+        retention: {
+          ...held.retention,
+          can_proceed: true,
+          plans: [held.retention.plans[0], { version: 2, effect: 'erase', reasons: [] }],
+        },
+      })
+    })
+    open('erase')
+    await choose('复核决定', action)
+    await choose('决定依据', 'retention')
+    await choose('依据编号', 'file-901')
+    const name = action === 'proceed' ? '提交获准处置' : '提交补证'
+    if (action === 'proceed') {
+      expect(screen.getByRole('button', { name })).toBeDisabled()
+      fireEvent.click(screen.getByRole('checkbox'))
+    }
+    await click(name)
+    expect(writes).toEqual([
+      {
+        action,
+        operation: expect.any(String),
+        reason: 'retention',
+        reference: 'file-901',
+        revision: 2,
+        preview: view.preview,
+      },
+    ])
+    expect(await screen.findByRole('alert')).toHaveTextContent(messages.userData.disposal.changed)
+  },
+)
