@@ -2,7 +2,7 @@ import { canPerform, rolesForPage } from '@/lib/staff-access'
 import type { Metadata } from 'next'
 import { getTranslations } from 'next-intl/server'
 
-import { VocabularyPanel } from '@/features/user-data'
+import { MeaningPanel, VocabularyPanel } from '@/features/user-data'
 import { requireAnyRole } from '@/lib/server/auth-session'
 
 export const dynamic = 'force-dynamic'
@@ -19,10 +19,11 @@ export default async function Page({
   searchParams,
 }: {
   params: Promise<{ locale: string }>
-  searchParams: Promise<{ revision?: string | string[] }>
+  searchParams: Promise<{ revision?: string | string[]; view?: string | string[] }>
 }) {
   const { locale } = await params
-  const { revision } = await searchParams
+  const { revision, view } = await searchParams
+  const meanings = view === 'meanings'
   const session = await requireAnyRole(locale, rolesForPage('user-data-vocabulary'))
   const t = await getTranslations('userData.vocabulary')
   return (
@@ -31,17 +32,37 @@ export default async function Page({
         <h1 className="text-2xl font-semibold">{t('title')}</h1>
         <p className="text-muted-foreground">{t('lead')}</p>
       </div>
-      <VocabularyPanel
-        editor={
-          canPerform(session.user.roles, 'classification_overview')
-            ? {
-                csrfToken: session.csrf_token,
-                actor: session.user.actor_id,
-                revision: Array.isArray(revision) ? revision.join(',') : revision,
-              }
-            : null
-        }
-      />
+      <nav className="reference-actions mb-4">
+        <a
+          href="?"
+          aria-current={!meanings ? 'page' : undefined}
+          className={!meanings ? 'primary-button' : 'secondary-button'}
+        >
+          {t('typesAndClassification')}
+        </a>
+        <a
+          href="?view=meanings"
+          aria-current={meanings ? 'page' : undefined}
+          className={meanings ? 'primary-button' : 'secondary-button'}
+        >
+          {t('meanings')}
+        </a>
+      </nav>
+      {meanings ? (
+        <MeaningPanel actor={session.user.actor_id} />
+      ) : (
+        <VocabularyPanel
+          editor={
+            canPerform(session.user.roles, 'classification_overview')
+              ? {
+                  csrfToken: session.csrf_token,
+                  actor: session.user.actor_id,
+                  revision: Array.isArray(revision) ? revision.join(',') : revision,
+                }
+              : null
+          }
+        />
+      )}
     </div>
   )
 }
