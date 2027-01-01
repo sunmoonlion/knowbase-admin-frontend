@@ -18,6 +18,8 @@ import {
 } from '@/contracts/disposal'
 import { AdminReadError, readJson } from '@/lib/api/read-json'
 import { useRecorded, denied } from '@/lib/api/use-recorded'
+import { SpecialDecision, Terms } from './special-decision'
+import { DisposalSteps } from '@/components/common/disposal-steps'
 import { formatBytes } from '@/lib/format-bytes'
 
 const base = '/api/admin/v1/user-data/disposals'
@@ -68,6 +70,12 @@ function Trace({ id, account, proof }: { id: string; account: string; proof?: Re
             {t('decision.' + proof.action)} {proof.value ? t('value.' + proof.value) : ''} ·{' '}
             {t('versions')} {proof.versions.join(', ')}
           </p>
+          {proof.mandate && (
+            <Terms
+              term={proof.mandate}
+              title={t(proof.action === 'request_special' ? 'application' : 'approval')}
+            />
+          )}
           {proof.next_case && (
             <p>
               {t('follow')} {proof.next_case}
@@ -79,14 +87,21 @@ function Trace({ id, account, proof }: { id: string; account: string; proof?: Re
         <p role="alert">{t('latest')}</p>
       ) : (
         query.data && (
-          <ol>
-            {query.data.updates.map((event) => (
-              <li key={event.revision}>
-                {t('revision', { revision: event.revision })} · {t('state.' + event.state)} ·{' '}
-                {format.dateTime(new Date(event.at), { dateStyle: 'medium', timeStyle: 'medium' })}
-              </li>
-            ))}
-          </ol>
+          <>
+            <ol>
+              {query.data.updates.map((event) => (
+                <li key={event.revision}>
+                  {t('revision', { revision: event.revision })} · {t('state.' + event.state)}
+                  {event.action === 'expired' && ' · ' + t('approvalEnded')} ·{' '}
+                  {format.dateTime(new Date(event.at), {
+                    dateStyle: 'medium',
+                    timeStyle: 'medium',
+                  })}
+                </li>
+              ))}
+            </ol>
+            <DisposalSteps steps={query.data.steps} />
+          </>
         )
       )}
       <button className={button} disabled={query.isFetching} onClick={() => void query.refetch()}>
@@ -200,7 +215,12 @@ export function DisposalPanel({ user, duty, target }: Props) {
                 (r) =>
                   r.case === target.id &&
                   r.action === cmd.action &&
-                  (!cmd.value || cmd.value === r.value),
+                  (!cmd.value || cmd.value === r.value) &&
+                  (!('effect' in cmd) ||
+                    (!!r.mandate &&
+                      r.mandate.effect === cmd.effect &&
+                      Date.parse(r.mandate.until) === Date.parse(cmd.until))) &&
+                  (!('approval' in cmd) || r.mandate?.operation === cmd.approval),
               )
             }}
           />
@@ -228,9 +248,15 @@ function Impact({
 }) {
   const t = useTranslations('userData.disposal')
   const basis = useTranslations('userData.accessReviews')
+  const evidence = useTranslations('disposalEvidence')
+  const exceptional =
+    view.source === 'special_review' ||
+    view.source === 'erasure' ||
+    !!view.special?.remaining.length
   const release = view.source === 'restore_review'
   const active = view.limits.find((l) => l.record === view.record)
-  const [action, choose] = useState<Command['action'] | ''>(release ? 'release' : '')
+  type Regular = 'reading' | 'purpose' | 'disable' | 'decline' | 'release'
+  const [action, choose] = useState<Regular | ''>(release ? 'release' : '')
   const [value, select] = useState('')
   const [reason, set] = useState('')
   const choices = action === 'reading' ? topics : action === 'purpose' ? purposes : []
@@ -263,7 +289,7 @@ function Impact({
             <strong>
               {t('edition', { number: v.version })} · {formatBytes(v.size)}
             </strong>
-            <p>{v.effects.map((k) => t('effect.' + k)).join(' / ') || t('none')}</p>
+            <p>{v.effects.map((k) => evidence('effect.' + k)).join(' / ') || t('none')}</p>
           </li>
         ))}
       </ul>
@@ -273,7 +299,13 @@ function Impact({
           {t('value.' + l.value)} · {l.record}
         </p>
       ))}
-      {release && !active ? (
+      {exceptional ? (
+        view.special ? (
+          <SpecialDecision view={view} submit={submit} busy={busy} />
+        ) : (
+          <p role="alert">{t('changed')}</p>
+        )
+      ) : release && !active ? (
         <p role="alert">{t('changed')}</p>
       ) : (
         <form
@@ -299,7 +331,7 @@ function Impact({
                 className={field}
                 value={action}
                 onChange={(e) => {
-                  choose(e.target.value as Command['action'])
+                  choose(e.target.value as Regular)
                   set('')
                   select('')
                 }}
@@ -375,6 +407,22 @@ function Impact({
             </>
           )}
         </form>
+      )}
+      {!exceptional && view.source === 'restriction_review' && view.special && !view.disclosure && (
+        <details
+          onToggle={(e) => {
+            if (e.currentTarget.open) {
+              choose('')
+              set('')
+              select('')
+            }
+          }}
+        >
+          <summary className="cursor-pointer py-3 font-medium">
+            {t('decision.request_special')}
+          </summary>
+          <SpecialDecision view={view} busy={busy} submit={submit} />
+        </details>
       )}
     </>
   )

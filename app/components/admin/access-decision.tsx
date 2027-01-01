@@ -157,7 +157,7 @@ export function AccessDecision({ target, mode, children }: Props) {
       <h3 className="font-medium">{t(limit ? 'intervention' : refer ? 'request' : 'review')}</h3>
       <p>{t(limit ? 'reviewScope' : refer ? 'scope' : 'handback')}</p>
       <label className="grid gap-1">
-        {t(refer ? 'reason' : 'outcome')}
+        {t(limit ? 'interventionReason' : refer ? 'reason' : 'outcome')}
         <select
           required
           className="bg-background min-h-11 rounded-md border px-2"
@@ -210,7 +210,7 @@ function Proof({ proof }: { proof: Decision }) {
       </p>
       {'origin' in proof && (
         <p>
-          {t('reason')} {t(proof.reason)}
+          {t(restricted ? 'interventionReason' : 'reason')} {t(proof.reason)}
         </p>
       )}
       <p>{proof.outcome ? t(proof.outcome) : t(restricted ? 'awaitDecision' : 'awaiting')}</p>

@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { NextIntlClientProvider } from 'next-intl'
 import { afterEach, expect, it, vi } from 'vitest'
-import { InterventionEntry } from '@/components/admin/access-decision'
+import { AccessDecision, InterventionEntry } from '@/components/admin/access-decision'
 import { DisposalPanel } from '@/features/data-desk/ui/disposal'
 import messages from '@/messages/zh-CN.json'
 
@@ -21,6 +21,7 @@ const view = {
   record: null,
   record_revision: null,
   limits: [],
+  special: null,
   version: 2,
   versions: [1, 2].map((version) => ({
     version,
@@ -40,7 +41,10 @@ function open(mode = 'restrict') {
     <NextIntlClientProvider locale="zh-CN" messages={messages} timeZone="Asia/Shanghai">
       <QueryClientProvider client={client}>
         {mode === 'intake' ? (
-          <InterventionEntry target={{ ...user, ...target }} />
+          <>
+            <AccessDecision mode="refer" target={{ ...user, ...target }} />
+            <InterventionEntry target={{ ...user, ...target }} />
+          </>
         ) : (
           <DisposalPanel
             user={user}
@@ -91,7 +95,8 @@ it('转办中断后核对原事项和原号，不会重新发起', async () => {
   })
   open('intake')
   await click('转交使用限制复核')
-  await choose('核查依据', 'rights')
+  await choose('处置复核依据', 'rights')
+  expect(screen.getByRole('combobox', { name: '核查依据' })).toHaveValue('')
   await click('提交处置复核')
   expect(await screen.findByText(/等待处置岗核对影响/)).toBeVisible()
   outcome = 'applied'
@@ -123,6 +128,7 @@ it('处置按原号查回后最新状态 503 保留本人回执，权限失效�
         action: 'reading',
         state: 'restricted',
         value: 'text',
+        mandate: null,
         versions: [2],
       })
     return reply({}, code)
@@ -191,6 +197,7 @@ it('恢复只针对原决定，办完按处置号查看历史', async () => {
         next_case: null,
         versions: [2],
         value: 'text',
+        mandate: null,
       })
     }
     if (path === api + '/progress/' + record)
@@ -198,6 +205,7 @@ it('恢复只针对原决定，办完按处置号查看历史', async () => {
         record,
         revision: 2,
         state: 'restored',
+        steps: [],
         updates: [release, { revision: 1, at, action: 'reading', state: 'restricted' }],
       })
     return reply({
@@ -238,4 +246,124 @@ it('其他经办人的操作号不显示内容，也不提示重复查询', asyn
   await click('查回处置记录')
   expect(await screen.findByText(/未查到本人可核对的记录/)).toBeVisible()
   expect(screen.queryByText('操作号 ' + number)).toBeNull()
+})
+
+const until = new Date(Date.now() + 3_600_000).toISOString()
+const application = {
+  operation: crypto.randomUUID(),
+  effect: 'erase',
+  authority: 'case-100',
+  until,
+}
+const pending = {
+  ...view,
+  source: 'special_review',
+  reason: 'privacy',
+  record: application.operation,
+  record_revision: 1,
+  versions: [{ ...view.versions[1], effects: ['processing_permission'] }],
+  special: {
+    plan: { version: 2, effect: 'erase', reasons: [] },
+    application,
+    approval: null,
+    changed: false,
+    remaining: [],
+  },
+}
+
+it('独立审批可缩到解除关系，查回时只用审批原号，撤岗不再显示依据', async () => {
+  const writes: Record<string, string>[] = []
+  let status = 503
+  vi.stubGlobal('fetch', async (url: string, opts: RequestInit) => {
+    if (opts.method === 'POST') {
+      writes.push(JSON.parse(String(opts.body)))
+      throw new TypeError('lost')
+    }
+    if (url === api + '/' + id + '?revision=2') return reply(pending)
+    if (url === api + '/receipts/' + writes[0]?.operation)
+      return reply({
+        operation: writes[0].operation,
+        case: id,
+        record: application.operation,
+        next_case: other,
+        at,
+        revision: 2,
+        action: 'approve',
+        state: 'approved',
+        value: null,
+        versions: [2],
+        mandate: { ...application, effect: 'release', operation: writes[0].operation },
+      })
+    return reply({}, status)
+  })
+  open('special_review')
+  expect(await screen.findByText('case-100')).toBeVisible()
+  expect(screen.queryByLabelText('处置动作')).toBeNull()
+  expect(screen.queryByRole('button', { name: '确认执行获准处置' })).toBeNull()
+  await choose('限制范围', 'release')
+  await click('确认批准本次处置')
+  expect(await screen.findByText(/未收到确认/)).toBeVisible()
+  expect(writes).toEqual([
+    {
+      action: 'approve',
+      revision: 2,
+      application: application.operation,
+      preview: view.preview,
+      operation: expect.any(String),
+      reason: 'narrowed',
+      until,
+      effect: 'release',
+    },
+  ])
+  await click('查回处置记录')
+  expect(await screen.findByText(/最新处置进度暂时不可用/)).toBeVisible()
+  expect(screen.getByText('case-100')).toBeVisible()
+  status = 403
+  await click('重查当前状态')
+  await waitFor(() => expect(screen.queryByText('case-100')).toBeNull())
+  expect(writes).toHaveLength(1)
+})
+
+it.each([true, false])('执行锁定批准号，过期或依赖变化只准退回（过期 %s）', async (expired) => {
+  const approval = { ...application, operation: crypto.randomUUID(), effect: 'release' }
+  const writes: Record<string, string>[] = []
+  let changed = true
+  vi.stubGlobal('fetch', async (url: string, opts: RequestInit) => {
+    if (opts.method === 'POST') {
+      writes.push(JSON.parse(String(opts.body)))
+      return reply({}, 409)
+    }
+    return reply({
+      ...pending,
+      record_revision: 2,
+      source: 'erasure',
+      preview: (changed ? 'b' : 'c').repeat(64),
+      special: {
+        ...pending.special,
+        changed: changed && !expired,
+        approval: expired && changed ? { ...approval, until: '2020-03-02T01:00:00Z' } : approval,
+      },
+    })
+  })
+  open('erase')
+  expect(await screen.findByLabelText('退回依据')).toBeVisible()
+  expect(screen.queryByRole('button', { name: '确认执行获准处置' })).toBeNull()
+  changed = false
+  await click('重查当前状态')
+  const button = await screen.findByRole('button', { name: '确认执行获准处置' })
+  expect(button).toBeDisabled()
+  expect(screen.queryByLabelText('限制范围')).toBeNull()
+  fireEvent.click(screen.getByRole('checkbox'))
+  await click('确认执行获准处置')
+  expect(await screen.findByText(/分派、处置或依赖已变化/)).toBeVisible()
+  expect(writes).toEqual([
+    {
+      action: 'execute',
+      approval: approval.operation,
+      reason: 'confirmed',
+      revision: 2,
+      preview: 'c'.repeat(64),
+      operation: expect.any(String),
+    },
+  ])
 })

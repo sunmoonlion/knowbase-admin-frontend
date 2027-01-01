@@ -214,7 +214,8 @@
       "sendReview": "提交处置复核",
       "reviewSent": "已转处置岗",
       "awaitDecision": "等待处置岗核对影响",
-      "released": "本次限制已解除"
+      "released": "本次限制已解除",
+      "interventionReason": "处置复核依据"
     },
     "vocabulary": {
       "title": "词表与分类",
@@ -451,13 +452,6 @@
       "unavailable": "暂时无法核对处置，请按原号重查。",
       "unknown": "未收到确认，请按原操作号查回。",
       "storage": "浏览器无法保留操作号，尚未提交。",
-      "decision": {
-        "disable": "禁用整份资料",
-        "release": "解除本次限制",
-        "reading": "按读法限制",
-        "purpose": "按用途限制",
-        "decline": "不予限制"
-      },
       "scope": {
         "disable": "停止这些版本的所有使用和加工，已有独立权利保留依据。",
         "release": "已撤回的授权和公开展示不会自动恢复。",
@@ -477,29 +471,6 @@
         "platform": "平台使用",
         "processing": "资料加工"
       },
-      "effect": {
-        "display": "应用展示",
-        "expert": "专家绑定",
-        "frozen": "冻结交付",
-        "market": "市场商品",
-        "holding": "独立持有",
-        "purchase": "交易许可",
-        "use": "使用关系",
-        "grant": "运行授权",
-        "subscription": "订阅",
-        "processing": "加工任务",
-        "organization": "智能整理",
-        "knowledge": "图谱关系",
-        "index": "检索索引",
-        "reference": "关联处置",
-        "evidence": "取证保全",
-        "sharing": "分享许可",
-        "supply": "供给来件",
-        "restriction": "使用限制",
-        "method": "方法引用",
-        "trial": "试跑证据",
-        "unconfirmed": "有待核回执"
-      },
       "state": {
         "recycled": "已移入回收站",
         "restored": "已恢复",
@@ -513,6 +484,39 @@
         "review": "待审批",
         "returned": "已退回",
         "approved": "已批准"
+      },
+      "authority": "专门依据文号",
+      "authorityHint": "仅填写可核的文号，可用文字、数字、点、斜线、连字符和下划线。请勿填写私人内容。",
+      "until": "有效期至（北京时间）",
+      "shorten": "缩短有效期至（北京时间，留空沿用申请期限）",
+      "application": "申请号",
+      "approval": "批准号",
+      "exceptional": "个人信息特殊处置",
+      "independent": "仅处理本案指定版本。独立权利和已冻结交付继续有效。",
+      "verifiedImpact": "本次核对允许的最大范围",
+      "commit": "我已核对批准号、现有依赖及第 {edition} 版的处置范围。",
+      "badTime": "请选择未来时刻，且不得超过申请期限。",
+      "irreversible": "原件和派生内容清除后无法恢复。",
+      "expired": "期限已过。请退回重新申请。",
+      "returnReason": "退回依据",
+      "return": {
+        "insufficient": "依据不充分",
+        "changed": "对象或依赖已变化",
+        "expired": "已过有效期"
+      },
+      "approvalEnded": "批准已到期，未执行项已暂停",
+      "remaining": "核对原处置进度。续办只处理仍待执行的项目，结果待核的项目只查原号。",
+      "decision": {
+        "disable": "禁用整份资料",
+        "release": "解除本次限制",
+        "reading": "按读法限制",
+        "purpose": "按用途限制",
+        "decline": "不予限制",
+        "request_special": "申请特殊处置",
+        "approve": "批准本次处置",
+        "execute": "执行获准处置",
+        "return_special": "退回重新核对",
+        "resume": "续办原处置的剩余项"
       }
     }
   },
@@ -945,5 +949,62 @@
     "descendants": "含下级",
     "dropGroup": "移除这组",
     "another": "或添加一组"
+  },
+  "disposalEvidence": {
+    "part": {
+      "relations": "本人关系和标注",
+      "original": "原件",
+      "text": "正文",
+      "pages": "按页文字",
+      "facts": "表格事实",
+      "derivatives": "派生记录",
+      "cache": "缓存和上传分片",
+      "supply": "供给侧副本",
+      "web_index": "网页全文索引",
+      "evidence_index": "取证检索索引"
+    },
+    "status": {
+      "waiting": "未开始",
+      "executing": "执行中",
+      "unknown": "结果待核，正在查原对象",
+      "released": "已解除",
+      "cleared": "已清除",
+      "retained": "保留",
+      "failed": "处理失败，平台续办",
+      "stopped": "已撤回"
+    },
+    "sourceTerm": "供给方按独立留存期保留至",
+    "copyPending": "正在向供给方核对副本，暂停清除这一版原件。",
+    "progress": "逐版处置进度",
+    "effect": {
+      "display": "应用展示",
+      "expert": "专家绑定",
+      "frozen": "冻结交付",
+      "market": "市场商品",
+      "holding": "独立持有",
+      "purchase": "交易许可",
+      "use": "使用关系",
+      "grant": "运行授权",
+      "subscription": "订阅",
+      "processing": "加工任务",
+      "organization": "智能整理",
+      "knowledge": "图谱关系",
+      "index": "检索索引",
+      "reference": "关联处置",
+      "evidence": "取证保全",
+      "sharing": "分享许可",
+      "supply": "供给来件",
+      "restriction": "使用限制",
+      "method": "方法引用",
+      "trial": "试跑证据",
+      "unconfirmed": "有待核回执",
+      "processing_permission": "本版加工许可"
+    },
+    "version": "第 {version} 版",
+    "scope": {
+      "erase": "清除原件及派生内容",
+      "release": "仅解除本人关系，独立权利继续有效",
+      "review": "暂停清除，交经办人核对"
+    }
   }
 }

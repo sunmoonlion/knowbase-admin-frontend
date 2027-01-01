@@ -214,7 +214,8 @@
       "sendReview": "Refer for review",
       "reviewSent": "Referred for a decision",
       "awaitDecision": "Awaiting impact review",
-      "released": "This restriction has been lifted"
+      "released": "This restriction has been lifted",
+      "interventionReason": "Basis for a restriction review"
     },
     "vocabulary": {
       "title": "Vocabulary and categories",
@@ -451,13 +452,6 @@
       "unavailable": "Check this decision again by its original ID.",
       "unknown": "No confirmation. Look up the original operation.",
       "storage": "Unable to store the operation ID. Nothing was submitted.",
-      "decision": {
-        "disable": "Disable the material",
-        "release": "Lift this restriction",
-        "reading": "Restrict a reading",
-        "purpose": "Restrict a use",
-        "decline": "Decline restriction"
-      },
       "scope": {
         "disable": "Block use and processing of these versions. Keep evidence of independent rights.",
         "release": "Withdrawn permissions and public displays will stay off.",
@@ -477,29 +471,6 @@
         "platform": "Platform use",
         "processing": "Processing"
       },
-      "effect": {
-        "display": "App visibility",
-        "expert": "Expert binding",
-        "frozen": "Frozen delivery",
-        "market": "Market listing",
-        "holding": "Independent holding",
-        "purchase": "Purchase rights",
-        "use": "Use",
-        "grant": "Run authorization",
-        "subscription": "Subscription",
-        "processing": "Processing",
-        "organization": "Organization",
-        "knowledge": "Graph links",
-        "index": "Search index",
-        "reference": "Related case",
-        "evidence": "Evidence hold",
-        "sharing": "Sharing",
-        "supply": "Supply copy",
-        "restriction": "Restriction",
-        "method": "Method reference",
-        "trial": "Trial evidence",
-        "unconfirmed": "Unconfirmed receipt"
-      },
       "state": {
         "recycled": "Recycled",
         "restored": "Restored",
@@ -513,6 +484,39 @@
         "review": "Under review",
         "returned": "Returned",
         "approved": "Approved"
+      },
+      "authority": "Authority reference",
+      "authorityHint": "Enter only a verifiable reference. Use letters, numbers, dots, slashes, hyphens or underscores. Omit private content.",
+      "until": "Valid until (Beijing time)",
+      "shorten": "Shorter deadline (Beijing time, leave blank to keep the requested deadline)",
+      "application": "Application",
+      "approval": "Approval",
+      "exceptional": "Exceptional handling of personal data",
+      "independent": "Only this edition is in scope. Independent rights and frozen deliveries remain in force.",
+      "verifiedImpact": "Maximum scope after review",
+      "commit": "I have checked the approval, current dependencies and scope for edition {edition}.",
+      "badTime": "Choose a future time within the requested period.",
+      "irreversible": "Once erased, the original and its derivatives cannot be restored.",
+      "expired": "The deadline has passed. Return this case for a new application.",
+      "returnReason": "Reason to return",
+      "return": {
+        "insufficient": "Insufficient grounds",
+        "changed": "Target or dependencies changed",
+        "expired": "Expired"
+      },
+      "approvalEnded": "Approval expired. Unstarted steps are paused.",
+      "remaining": "Review the original record. Continue only unstarted steps and check uncertain outcomes by their original references.",
+      "decision": {
+        "disable": "Disable the material",
+        "release": "Lift this restriction",
+        "reading": "Restrict a reading",
+        "purpose": "Restrict a use",
+        "decline": "Decline restriction",
+        "request_special": "Request exceptional disposal",
+        "approve": "Approve this disposal",
+        "execute": "Execute approved disposal",
+        "return_special": "Return for review",
+        "resume": "Resume outstanding steps"
       }
     }
   },
@@ -945,5 +949,62 @@
     "descendants": "Include descendants",
     "dropGroup": "Remove this group",
     "another": "Add an alternative"
+  },
+  "disposalEvidence": {
+    "part": {
+      "relations": "My relation and annotations",
+      "original": "Original",
+      "text": "Text",
+      "pages": "Page text",
+      "facts": "Table facts",
+      "derivatives": "Derived records",
+      "cache": "Cache and upload parts",
+      "supply": "Supply copy",
+      "web_index": "Web full-text index",
+      "evidence_index": "Evidence search index"
+    },
+    "status": {
+      "waiting": "Not started",
+      "executing": "In progress",
+      "unknown": "Unconfirmed, checking the original object",
+      "released": "Removed",
+      "cleared": "Erased",
+      "retained": "Retained",
+      "failed": "Failed, pending platform follow-up",
+      "stopped": "Stopped"
+    },
+    "sourceTerm": "Supplier’s independent retention period ends on",
+    "copyPending": "Waiting for the supplier to verify its copy before clearing this version.",
+    "progress": "Progress by version",
+    "effect": {
+      "display": "App visibility",
+      "expert": "Expert binding",
+      "frozen": "Frozen delivery",
+      "market": "Market listing",
+      "holding": "Independent holding",
+      "purchase": "Purchase rights",
+      "use": "Use",
+      "grant": "Run authorization",
+      "subscription": "Subscription",
+      "processing": "Processing",
+      "organization": "Organization",
+      "knowledge": "Graph links",
+      "index": "Search index",
+      "reference": "Related case",
+      "evidence": "Evidence hold",
+      "sharing": "Sharing",
+      "supply": "Supply copy",
+      "restriction": "Restriction",
+      "method": "Method reference",
+      "trial": "Trial evidence",
+      "unconfirmed": "Unconfirmed receipt",
+      "processing_permission": "Processing permission for this edition"
+    },
+    "version": "Version {version}",
+    "scope": {
+      "erase": "Erase the original and derived data",
+      "release": "Remove only my relation. Independent rights remain valid.",
+      "review": "Hold erasure for review"
+    }
   }
 }
