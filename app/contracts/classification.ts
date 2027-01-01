@@ -57,6 +57,7 @@ export const draftSchema = edit.extend({
 const impact = z.object({
   research: z.number().optional(),
   assigned: z.number().optional(),
+  methods: z.int().nonnegative().optional(),
   requests: z.number().optional(),
 })
 export const referencesSchema = z.object({

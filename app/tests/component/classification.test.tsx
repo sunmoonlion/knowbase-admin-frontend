@@ -217,7 +217,12 @@ it('同名专业按行业分树，返回分支与新增下级都保留上级和�
         definition: { industries: [industry, insurance], specialties: [other, child, credit] },
       })
     reads.push(url)
-    return Response.json({ revision: 1, code: child.code, history: [1], impact: { assigned: 4 } })
+    return Response.json({
+      revision: 1,
+      code: child.code,
+      history: [1],
+      impact: { assigned: 4, methods: 2 },
+    })
   })
   const first = page()
   const service = await screen.findByLabelText('专业分类')
@@ -226,6 +231,7 @@ it('同名专业按行业分树，返回分支与新增下级都保留上级和�
   click('展开 银行 / 授信')
   click('银行 / 授信 / 分析')
   expect(await screen.findByText('已归入的服务资料 · 4')).toBeVisible()
+  expect(screen.getByText('已归入的方法版本 · 2')).toBeVisible()
   expect(screen.getByRole('link', { name: '第 1 版' })).toHaveAttribute(
     'href',
     '?revision=1&node=spc_0002',

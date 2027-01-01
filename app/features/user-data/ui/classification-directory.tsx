@@ -15,7 +15,7 @@ export function Impact({
   return (
     <>
       {!dimension && impact.assigned !== undefined && <p>{t('branchScope')}</p>}
-      {(['research', 'assigned', 'requests'] as const).map(
+      {(['research', 'assigned', 'methods', 'requests'] as const).map(
         (k) =>
           impact[k] !== undefined && (
             <p key={k}>
