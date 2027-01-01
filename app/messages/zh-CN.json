@@ -200,7 +200,11 @@
         "lines": "按行",
         "table": "表格",
         "passages": "片段",
-        "organization": "智能整理"
+        "organization": "智能整理",
+        "sharing": "指定分享",
+        "read": "本人阅读",
+        "download": "阅读及下载",
+        "original": "原件"
       },
       "rights": "权属争议",
       "privacy": "个人信息",
@@ -215,7 +219,8 @@
       "reviewSent": "已转处置岗",
       "awaitDecision": "等待处置岗核对影响",
       "released": "本次限制已解除",
-      "interventionReason": "处置复核依据"
+      "interventionReason": "处置复核依据",
+      "permitted": "限该授权范围内允许"
     },
     "vocabulary": {
       "title": "词表与分类",

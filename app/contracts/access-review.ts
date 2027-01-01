@@ -61,7 +61,7 @@ const entry = z.strictObject({
   operation: id.nullable(),
   rule: label,
   renditions: z.array(z.strictObject({ kind: z.string(), revision })),
-  transfer: z.enum(['denied', 'unverified']),
+  transfer: z.enum(['denied', 'permitted', 'unverified']),
   current: z.enum(['active', 'scheduled', 'ended', 'expired', 'unverified']),
   until: at.nullable(),
   missing: z.boolean(),

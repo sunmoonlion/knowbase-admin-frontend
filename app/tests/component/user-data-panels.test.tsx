@@ -267,6 +267,14 @@ describe('user data panels', () => {
             ...row,
             kind,
             id: crypto.randomUUID(),
+            ...(kind === 'read'
+              ? {
+                  basis: 'sharing',
+                  allowed: 'original',
+                  transfer: 'permitted',
+                  renditions: [{ kind: 'original', revision: 3 }],
+                }
+              : {}),
           }))
       return json({ scope, items, after: items.at(-1)?.id, checked_at: at })
     })
@@ -278,6 +286,9 @@ describe('user data panels', () => {
     expect(screen.getByText(new RegExp(t.check))).toBeVisible()
     expect(screen.getAllByRole('listitem')).toHaveLength(4)
     expect(screen.getAllByText(/statement-test-2/)).toHaveLength(4)
+    const delivered = screen.getByText(new RegExp(t.terms.sharing))
+    expect(delivered).toHaveTextContent(t.permitted)
+    expect(delivered).toHaveTextContent(t.terms.original)
     fireEvent.change(screen.getByLabelText(t.by), { target: { value: 'authorization' } })
     fireEvent.change(screen.getByLabelText(t.key), { target: { value: grant } })
     fireEvent.click(screen.getByRole('button', { name: t.find }))

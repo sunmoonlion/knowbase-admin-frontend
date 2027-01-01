@@ -200,7 +200,11 @@
         "lines": "Lines",
         "table": "Table",
         "passages": "Passages",
-        "organization": "Organization"
+        "organization": "Organization",
+        "sharing": "Named share",
+        "read": "Personal reading",
+        "download": "Read and download",
+        "original": "Original"
       },
       "rights": "Rights dispute",
       "privacy": "Personal information",
@@ -215,7 +219,8 @@
       "reviewSent": "Referred for a decision",
       "awaitDecision": "Awaiting impact review",
       "released": "This restriction has been lifted",
-      "interventionReason": "Basis for a restriction review"
+      "interventionReason": "Basis for a restriction review",
+      "permitted": "Allowed within that grant"
     },
     "vocabulary": {
       "title": "Vocabulary and categories",
