@@ -2,7 +2,7 @@ import { canPerform, rolesForPage } from '@/lib/staff-access'
 import type { Metadata } from 'next'
 import { getTranslations } from 'next-intl/server'
 
-import { MeaningPanel, VocabularyPanel } from '@/features/user-data'
+import { ImportPanel, MeaningPanel, VocabularyPanel } from '@/features/user-data'
 import { requireAnyRole } from '@/lib/server/auth-session'
 
 export const dynamic = 'force-dynamic'
@@ -23,7 +23,7 @@ export default async function Page({
 }) {
   const { locale } = await params
   const { revision, view } = await searchParams
-  const meanings = view === 'meanings'
+  const meanings = view === 'meanings' || view === 'imports'
   const session = await requireAnyRole(locale, rolesForPage('user-data-vocabulary'))
   const t = await getTranslations('userData.vocabulary')
   return (
@@ -48,7 +48,9 @@ export default async function Page({
           {t('meanings')}
         </a>
       </nav>
-      {meanings ? (
+      {view === 'imports' ? (
+        <ImportPanel actor={session.user.actor_id} csrfToken={session.csrf_token} />
+      ) : meanings ? (
         <MeaningPanel actor={session.user.actor_id} />
       ) : (
         <VocabularyPanel

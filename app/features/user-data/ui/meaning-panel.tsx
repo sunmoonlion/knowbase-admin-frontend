@@ -193,6 +193,9 @@ export function MeaningPanel({ actor }: { actor: string }) {
     <section className="reference-card text-sm wrap-anywhere" aria-label={t('title')}>
       <h2>{t('title')}</h2>
       <p className="text-muted-foreground">{t('notice')}</p>
+      <a href="?view=imports" className="secondary-button">
+        {t('batches')}
+      </a>
       <Filters
         key={params.toString()}
         params={params}
