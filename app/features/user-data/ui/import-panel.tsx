@@ -16,7 +16,7 @@ import {
 } from '@/contracts/meanings'
 import { requestJson, ApiClientError } from '@/lib/api/client'
 import { readJson } from '@/lib/api/read-json'
-import { denied, useRecorded, type GovernanceSession } from '../api/recorded'
+import { denied, useRecorded, type GovernanceSession } from '@/lib/api/use-recorded'
 
 const path = '/api/admin/v1/user-data/meaning-imports'
 const home = '?view=imports'

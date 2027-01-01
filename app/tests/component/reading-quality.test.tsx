@@ -1,6 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
+import { NextIntlClientProvider } from 'next-intl'
+import messages from '@/messages/zh-CN.json'
 import { DataDesk } from '@/features/data-desk/ui/data-desk'
 import { QualityPanel } from '@/features/data-desk/ui/quality-panel'
 import { useDesk } from '@/features/data-desk/api/use-desk'
@@ -104,20 +106,23 @@ it('接单后断线只查原操作，单岗不请求供给，刷新失败保留�
   expect(domains).not.toContain('supply')
   await waitFor(() => expect(result.current.receipt).toBe(operation))
 })
-it('切换待办队列后两种查回各保留一个入口', async () => {
+it('切换待办队列后质检、出处和取证各保留一个查回入口', async () => {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) => Response.json(url.endsWith('/entry') ? login : state)),
   )
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <DataDesk initial={login} locale="zh-CN" />
+      <NextIntlClientProvider locale="zh-CN" messages={messages} timeZone="Asia/Shanghai">
+        <DataDesk initial={login} locale="zh-CN" />
+      </NextIntlClientProvider>
     </QueryClientProvider>,
   )
   const select = await screen.findByText('可领取')
   fireEvent.click(select)
   await waitFor(() => expect(screen.getAllByText('查回质检决定')).toHaveLength(1))
   expect(screen.getAllByText('查回出处核对结果')).toHaveLength(1)
+  expect(screen.getAllByText('按号查回取证记录')).toHaveLength(1)
 })
 
 it('只见采集项办理信息，重查撤权后清除原详情', async () => {
@@ -494,7 +499,9 @@ it.each(['原项', '异号'])('采集岗只看本人原尝试，拒绝后清除�
   )
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <DataDesk initial={person} locale="zh-CN" />
+      <NextIntlClientProvider locale="zh-CN" messages={messages} timeZone="Asia/Shanghai">
+        <DataDesk initial={person} locale="zh-CN" />
+      </NextIntlClientProvider>
     </QueryClientProvider>,
   )
   const view = await screen.findByText('查看')

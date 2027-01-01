@@ -6,6 +6,8 @@ import { useFormatter, useTranslations } from 'next-intl'
 import { z } from 'zod'
 import {
   decision,
+  intervention,
+  bases,
   receipt,
   type Decision,
   reasons,
@@ -19,16 +21,32 @@ import { randomUUID } from '@/lib/browser/random-uuid'
 const button = 'min-h-11 rounded-md border px-3 disabled:opacity-50'
 type Props = {
   target: Case
-  mode: 'refer' | 'resolve'
+  mode: 'refer' | 'resolve' | 'intervene'
   children?: (action: ReactNode) => ReactNode
 }
+export function InterventionEntry({ target }: { target: Case }) {
+  const t = useTranslations('userData.accessReviews')
+  const [open, set] = useState(false)
+  return open ? (
+    <AccessDecision mode="intervene" target={target} />
+  ) : (
+    <button className={button} onClick={() => set(true)}>
+      {t('intervention')}
+    </button>
+  )
+}
+
 export function AccessDecision({ target, mode, children }: Props) {
   const { actor, csrf, id, revision } = target
   const t = useTranslations('userData.accessReviews')
-  const refer = mode === 'refer'
+  const refer = mode !== 'resolve'
+  const limit = mode === 'intervene'
+  const schema = limit ? intervention : decision
   const path =
     '/api/admin/v1/user-data/' +
-    (refer ? 'cases/' + id + '/access-reviews' : 'access-reviews/' + id + '/resolution')
+    (refer
+      ? 'cases/' + id + (limit ? '/interventions' : '/access-reviews')
+      : 'access-reviews/' + id + '/resolution')
   const key = [mode, actor, id, revision].join('/')
   const lock = useRef(false)
   const [operation, setOp] = useState<string | null>(() => {
@@ -60,7 +78,7 @@ export function AccessDecision({ target, mode, children }: Props) {
       const params = new URLSearchParams()
       if (refer) params.set('revision', String(revision))
       if (operation) params.set('operation', z.uuid().parse(operation))
-      const data = await readJson(decision.nullable(), path + '?' + params)
+      const data = await readJson<Decision | null>(schema.nullable(), path + '?' + params)
       if (operation && !data) throw new Error()
       return data ? checked(data, operation) : null
     },
@@ -80,7 +98,7 @@ export function AccessDecision({ target, mode, children }: Props) {
       setOp(op)
       const body = { operation: op, revision, ...(refer ? { reason: value } : { outcome: value }) }
       const data = checked(
-        decision.parse(await requestJson<unknown>(path, { method: 'POST', csrfToken: csrf, body })),
+        schema.parse(await requestJson<unknown>(path, { method: 'POST', csrfToken: csrf, body })),
         op,
       )
       if (('origin' in data ? data.reason : data.outcome) !== value) throw new Error()
@@ -136,8 +154,8 @@ export function AccessDecision({ target, mode, children }: Props) {
         if (value) void submit(String(value))
       }}
     >
-      <h3 className="font-medium">{t(refer ? 'request' : 'review')}</h3>
-      <p>{t(refer ? 'scope' : 'handback')}</p>
+      <h3 className="font-medium">{t(limit ? 'intervention' : refer ? 'request' : 'review')}</h3>
+      <p>{t(limit ? 'reviewScope' : refer ? 'scope' : 'handback')}</p>
       <label className="grid gap-1">
         {t(refer ? 'reason' : 'outcome')}
         <select
@@ -149,7 +167,7 @@ export function AccessDecision({ target, mode, children }: Props) {
           <option value="" disabled>
             {t('choose')}
           </option>
-          {(refer ? reasons : outcomes).map((k) => (
+          {(limit ? bases : refer ? reasons : outcomes).map((k) => (
             <option key={k} value={k}>
               {t(k)}
             </option>
@@ -158,7 +176,7 @@ export function AccessDecision({ target, mode, children }: Props) {
       </label>
       {error === 'storage' && <p role="alert">{t('storage')}</p>}
       <button type="submit" className={button} disabled={query.isFetching}>
-        {t(refer ? 'submit' : 'complete')}
+        {t(limit ? 'sendReview' : refer ? 'submit' : 'complete')}
       </button>
     </form>
   )
@@ -175,12 +193,13 @@ async function lookupReport(operation: string) {
 }
 
 function Proof({ proof }: { proof: Decision }) {
-  const t = useTranslations('userData.accessReviews'),
-    format = useFormatter()
+  const t = useTranslations('userData.accessReviews')
+  const format = useFormatter()
+  const restricted = 'origin' in proof && bases.some((b) => b === proof.reason)
   return (
     <>
       <p role="status">
-        {t('origin' in proof ? 'sent' : 'returned')} ·{' '}
+        {t('origin' in proof ? (restricted ? 'reviewSent' : 'sent') : 'returned')} ·{' '}
         {format.dateTime(new Date(proof.at), { dateStyle: 'medium', timeStyle: 'medium' })}
       </p>
       <p>
@@ -194,7 +213,7 @@ function Proof({ proof }: { proof: Decision }) {
           {t('reason')} {t(proof.reason)}
         </p>
       )}
-      <p>{proof.outcome ? t(proof.outcome) : t('awaiting')}</p>
+      <p>{proof.outcome ? t(proof.outcome) : t(restricted ? 'awaitDecision' : 'awaiting')}</p>
     </>
   )
 }

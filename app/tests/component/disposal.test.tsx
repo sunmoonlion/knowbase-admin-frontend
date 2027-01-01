@@ -1,0 +1,241 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { NextIntlClientProvider } from 'next-intl'
+import { afterEach, expect, it, vi } from 'vitest'
+import { InterventionEntry } from '@/components/admin/access-decision'
+import { DisposalPanel } from '@/features/data-desk/ui/disposal'
+import messages from '@/messages/zh-CN.json'
+
+vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams(location.search) }))
+
+const id = crypto.randomUUID(),
+  material = crypto.randomUUID(),
+  other = crypto.randomUUID()
+const user = { actor: 'operator', csrf: 'secret' },
+  target = { id, revision: 2 }
+const at = '2027-01-01T15:05:00Z'
+const view = {
+  case: id,
+  material,
+  revision: 2,
+  record: null,
+  record_revision: null,
+  limits: [],
+  version: 2,
+  versions: [1, 2].map((version) => ({
+    version,
+    size: 80,
+    created: at,
+    effects: ['purchase', 'frozen'],
+  })),
+  reason: 'rights',
+  source: 'restriction_review',
+  disclosure: false,
+  preview: 'a'.repeat(64),
+}
+const api = '/api/admin/v1/user-data/disposals'
+function open(mode = 'restrict') {
+  const client = new QueryClient()
+  return render(
+    <NextIntlClientProvider locale="zh-CN" messages={messages} timeZone="Asia/Shanghai">
+      <QueryClientProvider client={client}>
+        {mode === 'intake' ? (
+          <InterventionEntry target={{ ...user, ...target }} />
+        ) : (
+          <DisposalPanel
+            user={user}
+            duty={'knowbase.' + (mode === 'list' ? 'restrict' : mode)}
+            target={mode === 'list' ? undefined : target}
+          />
+        )}
+      </QueryClientProvider>
+    </NextIntlClientProvider>,
+  )
+}
+function reply(data: unknown, status = 200) {
+  return Response.json(data, { status })
+}
+async function choose(name: string, value: string) {
+  fireEvent.change(await screen.findByLabelText(name), { target: { value } })
+}
+async function click(name: string) {
+  const b = await screen.findByRole('button', { name })
+  await waitFor(() => expect(b).toBeEnabled())
+  fireEvent.click(b)
+}
+afterEach(() => {
+  vi.unstubAllGlobals()
+  sessionStorage.clear()
+  window.history.replaceState(null, '', '/')
+})
+
+it('转办中断后核对原事项和原号，不会重新发起', async () => {
+  const writes: string[] = []
+  let outcome: string | null = null
+  vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
+    if (init.method === 'POST') {
+      writes.push(JSON.parse(String(init.body)).operation)
+      throw new TypeError('lost')
+    }
+    if (!writes.length) return reply(null)
+    if (!path.includes('operation=' + writes[0])) return reply({}, 403)
+    return reply({
+      origin: id,
+      case: other,
+      revision: 2,
+      at,
+      reason: 'rights',
+      outcome,
+      operation: writes[0],
+    })
+  })
+  open('intake')
+  await click('转交使用限制复核')
+  await choose('核查依据', 'rights')
+  await click('提交处置复核')
+  expect(await screen.findByText(/等待处置岗核对影响/)).toBeVisible()
+  outcome = 'applied'
+  await click('重新核对')
+  expect(await screen.findByText(/限制已生效/)).toBeVisible()
+  outcome = 'released'
+  await click('重新核对')
+  expect(await screen.findByText(/本次限制已解除/)).toBeVisible()
+  expect(writes).toHaveLength(1)
+})
+
+it('处置按原号查回后最新状态 503 保留本人回执，权限失效时清空', async () => {
+  const writes: Record<string, string>[] = []
+  let code = 503
+  vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
+    if (init.method === 'POST') {
+      writes.push(JSON.parse(String(init.body)))
+      throw new TypeError('lost')
+    }
+    if (path === api + '/' + id + '?revision=2') return reply(view)
+    if (path === api + '/receipts/' + writes[0]?.operation)
+      return reply({
+        operation: writes[0].operation,
+        case: id,
+        record: writes[0].operation,
+        next_case: other,
+        at,
+        revision: 1,
+        action: 'reading',
+        state: 'restricted',
+        value: 'text',
+        versions: [2],
+      })
+    return reply({}, code)
+  })
+  const page = open()
+  await choose('处置动作', 'reading')
+  await choose('限制范围', 'text')
+  await choose('决定依据', 'rights')
+  await click('确认按读法限制')
+  expect(await screen.findByText(/未收到确认/)).toBeVisible()
+  expect(writes).toEqual([
+    {
+      action: 'reading',
+      value: 'text',
+      reason: 'rights',
+      operation: expect.any(String),
+      preview: view.preview,
+      revision: 2,
+    },
+  ])
+  page.unmount()
+  open('list')
+  await click('查回处置记录')
+  expect(await screen.findByText(/最新处置进度暂时不可用/)).toBeVisible()
+  expect(screen.getByText('操作号 ' + writes[0].operation)).toBeVisible()
+  expect(screen.getByText('后续事项 ' + other)).toBeVisible()
+  code = 403
+  await click('重查当前状态')
+  expect(await screen.findByText(/当前岗位无法核对/)).toBeVisible()
+  expect(screen.queryByText('后续事项 ' + other)).toBeNull()
+  expect(writes).toHaveLength(1)
+})
+
+it('公开披露只能禁用或退回，依赖变更要重核', async () => {
+  let changed = false
+  vi.stubGlobal('fetch', async (_path: string, init: RequestInit) => {
+    if (init.method === 'POST') {
+      changed = true
+      return reply({ code: 'dependency_changed' }, 409)
+    }
+    return reply({ ...view, disclosure: true, preview: (changed ? 'b' : 'a').repeat(64) })
+  })
+  open()
+  await choose('处置动作', 'disable')
+  expect(screen.queryByRole('option', { name: '按读法限制' })).toBeNull()
+  expect(screen.queryByRole('option', { name: '按用途限制' })).toBeNull()
+  await choose('决定依据', 'safety')
+  await click('确认禁用整份资料')
+  expect(await screen.findByText(/分派、处置或依赖已变化/)).toBeVisible()
+  await waitFor(() => expect(screen.queryByRole('button', { name: '确认禁用整份资料' })).toBeNull())
+})
+
+it('恢复只针对原决定，办完按处置号查看历史', async () => {
+  const record = crypto.randomUUID()
+  const release = { revision: 2, at, action: 'release', state: 'restored' }
+  let posts = 0
+  vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
+    if (init.method === 'POST') {
+      posts++
+      const data = JSON.parse(String(init.body))
+      return reply({
+        ...release,
+        operation: data.operation,
+        record,
+        case: id,
+        next_case: null,
+        versions: [2],
+        value: 'text',
+      })
+    }
+    if (path === api + '/progress/' + record)
+      return reply({
+        record,
+        revision: 2,
+        state: 'restored',
+        updates: [release, { revision: 1, at, action: 'reading', state: 'restricted' }],
+      })
+    return reply({
+      ...view,
+      record,
+      record_revision: 1,
+      source: 'restore_review',
+      limits: [{ record, facet: 'reading', value: 'text', versions: [2] }],
+    })
+  })
+  open('restore_data')
+  await choose('决定依据', 'resolved')
+  expect(screen.queryByLabelText('处置动作')).toBeNull()
+  await click('确认解除本次限制')
+  expect(await screen.findByText(/修订 2 · 已恢复/)).toBeVisible()
+  expect(screen.getByText(/修订 1 · 使用受限/)).toBeVisible()
+  expect(posts).toBe(1)
+})
+
+it('重开处置链接只带回原操作号，查回不提交', async () => {
+  const number = crypto.randomUUID()
+  window.history.replaceState(null, '', '/?disposalOperation=' + number)
+  const fetch = vi.fn(async () => reply({}, 403))
+  vi.stubGlobal('fetch', fetch)
+  open('list')
+  expect(screen.getByLabelText('完整编号')).toHaveValue(number)
+  await click('查回处置记录')
+  expect(await screen.findByText(/当前岗位无法/)).toBeVisible()
+  expect(fetch).toHaveBeenCalledTimes(1)
+  expect(fetch).toHaveBeenCalledWith(api + '/receipts/' + number, expect.any(Object))
+})
+
+it('其他经办人的操作号不显示内容，也不提示重复查询', async () => {
+  const number = crypto.randomUUID()
+  window.history.replaceState(null, '', '/?disposalOperation=' + number)
+  vi.stubGlobal('fetch', async () => reply({}, 404))
+  open('list')
+  await click('查回处置记录')
+  expect(await screen.findByText(/未查到本人可核对的记录/)).toBeVisible()
+  expect(screen.queryByText('操作号 ' + number)).toBeNull()
+})

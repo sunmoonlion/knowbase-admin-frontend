@@ -24,6 +24,6 @@ describe('admin navigation', () => {
     expect(findNavigationItem('/en/settings')?.key).toBe('settings')
     expect(findNavigationItem('/zh-CN/knowledge/catalog')).toBeUndefined()
     expect(findNavigationItem('/zh-CN/knowledge/datasets')).toBeUndefined()
-    expect(findNavigationItem('/zh-CN/user-data/materials')?.key).toBe('user-data-materials')
+    expect(findNavigationItem('/zh-CN/user-data/records')?.key).toBe('user-data-records')
   })
 })

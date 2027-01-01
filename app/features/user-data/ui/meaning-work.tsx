@@ -21,7 +21,7 @@ import {
 } from '@/contracts/meaning-work'
 import { ApiClientError, requestJson } from '@/lib/api/client'
 import { readJson } from '@/lib/api/read-json'
-import { denied, useRecorded, type GovernanceSession } from '../api/recorded'
+import { denied, useRecorded, type GovernanceSession } from '@/lib/api/use-recorded'
 import { MeaningEdit } from './meaning-edit'
 import { Difference, Evidence, FieldUses, List, RecordView, type Lookup } from './meaning-record'
 

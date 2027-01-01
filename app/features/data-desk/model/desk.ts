@@ -28,7 +28,16 @@ const item = z
     due_at: date.nullable(),
     assigned: z.boolean(),
     label: z.string(),
-    kind: z.enum(['origin', 'job', 'quality', 'return', 'members', 'access']),
+    kind: z.enum([
+      'origin',
+      'job',
+      'quality',
+      'return',
+      'members',
+      'access',
+      'evidence',
+      'disposal',
+    ]),
     action: z.enum(['claim', 'assign', 'detail']),
   })
   .strict()
@@ -106,7 +115,9 @@ export function parseDesk(area: Area, raw: unknown) {
         !value.items[0].assigned ||
         value.items[0].action !== 'detail')) ||
     value.policy !== source.version ||
-    value.assigned.some((job) => !Object.hasOwn(source.roles, job)) ||
+    value.assigned.some(
+      (job) => !Object.hasOwn(source.roles, job) || base.qualifications.includes(job),
+    ) ||
     (value.current !== null && !value.assigned.includes(value.current))
   )
     throw new Error('Staff policy mismatch')

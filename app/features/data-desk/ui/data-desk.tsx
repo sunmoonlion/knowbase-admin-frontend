@@ -6,7 +6,9 @@ import { LogoutButton } from '@/components/auth/logout-button'
 import { filterNavigationByRoles } from '@/lib/navigation'
 import { ReadingIndexes } from './reading-indexes'
 import { ReadingDecision } from './reading-decision'
-import { AccessDecision } from '@/components/admin/access-decision'
+import { DisposalPanel } from './disposal'
+import { AccessDecision, InterventionEntry } from '@/components/admin/access-decision'
+import { Evidence, EvidenceEntry, EvidenceLookup } from '@/components/admin/private-evidence'
 import { QualityPanel } from './quality-panel'
 import { MemberPanel } from './member-panel'
 import { OriginPanel } from './origin-panel'
@@ -28,7 +30,7 @@ const navTitles: Record<string, string[]> = {
   'user-data-access-reviews': ['授权与使用', 'Permissions and access'],
   'user-data-standards': ['标准化管理', 'Standardization'],
   'user-data-vocabulary': ['词表与分类', 'Vocabulary'],
-  'user-data-materials': ['资料管理', 'Materials'],
+  'user-data-records': ['资料管理', 'Materials'],
   settings: ['界面设置', 'Settings'],
 }
 const events: Record<string, string[]> = {
@@ -64,6 +66,8 @@ export function DataDesk({ locale, initial }: { locale: string; initial: Identit
     zh
       ? row.label
       : {
+          disposal: 'Review a material decision',
+          evidence: 'Review private evidence',
           access: 'Review permissions and access',
           origin: 'Check source evidence',
           members: 'Review records in a table',
@@ -129,7 +133,9 @@ export function DataDesk({ locale, initial }: { locale: string; initial: Identit
     expired: t('登录已失效。', 'Your session has expired.'),
   }
   const detail = desk.focus
-  const intake = desk.session.governance?.current === 'knowbase.intake'
+  const duty = desk.session.governance?.current
+  const disposal = duty && policy.governance.actions.disposal_workspace.includes(duty)
+  const intake = duty === 'knowbase.intake'
   const review =
     intake && desk.user && detail?.row.area === 'governance' && detail.row.action === 'detail'
       ? {
@@ -146,6 +152,8 @@ export function DataDesk({ locale, initial }: { locale: string; initial: Identit
       origin: OriginPanel,
       members: MemberPanel,
       quality: QualityPanel,
+      evidence: null,
+      disposal: null,
       access: null,
       job: null,
       return: null,
@@ -291,6 +299,16 @@ export function DataDesk({ locale, initial }: { locale: string; initial: Identit
               )}
             </p>
           )}
+          {!detail && disposal && (
+            <DisposalPanel key={desk.user.actor + duty} user={desk.user} duty={duty} />
+          )}
+          {!detail &&
+            (intake || desk.session.governance?.current === 'knowbase.evidence_review') && (
+              <EvidenceLookup
+                key={desk.user.actor + desk.session.governance?.current}
+                user={desk.user}
+              />
+            )}
           {!detail && intake && (
             <Fragment key={desk.user.actor}>
               <OriginPanel actor={desk.user.actor} csrf={desk.user.csrf} zh={zh} />
@@ -481,6 +499,41 @@ export function DataDesk({ locale, initial }: { locale: string; initial: Identit
                   mode="refer"
                 />
               )}
+              {review && ['job', 'quality', 'members'].includes(detail.row.kind) && (
+                <EvidenceEntry key={'private-' + review.id + review.revision} target={review} />
+              )}
+              {review && ['job', 'quality', 'members'].includes(detail.row.kind) && (
+                <InterventionEntry
+                  key={'restriction-' + review.id + review.revision}
+                  target={review}
+                />
+              )}
+              {disposal &&
+                detail.row.kind === 'disposal' &&
+                detail.row.action === 'detail' &&
+                detail.row.area === 'governance' && (
+                  <DisposalPanel
+                    key={desk.user.actor + duty + detail.row.id + detail.row.revision}
+                    user={desk.user}
+                    duty={duty}
+                    target={detail.row}
+                  />
+                )}
+              {detail.row.kind === 'evidence' &&
+                detail.row.area === 'governance' &&
+                desk.session.governance?.current === 'knowbase.evidence_review' &&
+                detail.row.action === 'detail' && (
+                  <Evidence
+                    key={desk.user.actor + detail.row.id + detail.row.revision}
+                    target={{
+                      actor: desk.user.actor,
+                      csrf: desk.user.csrf,
+                      id: detail.row.id,
+                      revision: detail.row.revision,
+                      mode: 'review',
+                    }}
+                  />
+                )}
               {detail.row.kind === 'access' &&
                 detail.row.area === 'governance' &&
                 desk.session.governance?.current === 'knowbase.audit' &&

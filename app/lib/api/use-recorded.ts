@@ -21,6 +21,8 @@ export function useRecorded<T extends { operation: string }, B extends object>(
   session: GovernanceSession,
   path: string,
   schema: z.ZodType<T>,
+  receiptPath = path,
+  query = 'operation',
 ): {
   pending: string | null
   busy: boolean
@@ -29,7 +31,7 @@ export function useRecorded<T extends { operation: string }, B extends object>(
   lookup: (id: string) => Promise<void>
   send: (body: B, matches: (value: T) => boolean) => Promise<void>
 } {
-  const key = path + '.pending.' + session.actor
+  const key = receiptPath + '.pending.' + session.actor
   const [pending, setPending] = useState(() => {
     try {
       return sessionStorage.getItem(key)
@@ -82,13 +84,13 @@ export function useRecorded<T extends { operation: string }, B extends object>(
               body: { ...write.body, operation: id },
             }),
           )
-        : await readJson(schema, path + '/' + id)
+        : await readJson(schema, receiptPath + '/' + id)
       if (reply.operation !== id || (write && !write.matches(reply)))
         throw new Error('receipt mismatch')
       setReceipt(reply)
       clear(id)
       const url = new URL(window.location.href)
-      url.searchParams.set('operation', id)
+      url.searchParams.set(query, id)
       window.history.replaceState(null, '', url)
     } catch (error) {
       if (denied(error)) {
@@ -99,6 +101,8 @@ export function useRecorded<T extends { operation: string }, B extends object>(
         )
           clear(id)
         setFailure('denied')
+      } else if (!write && !pending && error instanceof AdminReadError && error.status === 404) {
+        setFailure('invalid')
       } else if (
         error instanceof ApiClientError &&
         [400, 404, 409, 422].includes(error.status) &&

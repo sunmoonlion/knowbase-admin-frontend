@@ -59,32 +59,4 @@ export const adminVocabularySchema = z.object({
   ),
 })
 
-export const adminMaterialSchema = z.object({
-  material_id: z.string(),
-  owner: z.string(),
-  name: z.string(),
-  content_origin: z.string(),
-  license: z.string(),
-  doc_type: z.string().nullable(),
-  description_status: z.string(),
-  vocab_version: z.number().int(),
-  current_version: z.number().int(),
-  created_at: z.string(),
-  deleted_at: z.string().nullable(),
-  disabled_at: z.string().nullable(),
-})
-
-export const deletionSchema = z.object({
-  id: z.string(),
-  material_id: z.string().nullable(),
-  action: z.string(),
-  reason: z.string(),
-  state: z.string(),
-  pending: z.array(z.string()),
-})
-
-export const purgeSchema = z.object({ purged: z.boolean(), result: z.string() })
-
 export type AdminVocabulary = z.infer<typeof adminVocabularySchema>
-export type AdminMaterial = z.infer<typeof adminMaterialSchema>
-export type Deletion = z.infer<typeof deletionSchema>

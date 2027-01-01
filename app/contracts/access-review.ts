@@ -4,6 +4,7 @@ const id = z.uuid()
 const revision = z.number().int().positive()
 const at = z.iso.datetime({ offset: true })
 export const reasons = ['correction', 'security', 'appeal'] as const
+export const bases = ['rights', 'privacy', 'safety', 'retention'] as const
 export const outcomes = ['confirmed', 'discrepancy', 'incomplete'] as const
 export const keys = ['material', 'authorization', 'task', 'call'] as const
 export type Filter = { by: (typeof keys)[number]; match: string }
@@ -23,7 +24,11 @@ export const referral = receipt.extend({
   outcome: z.enum(outcomes).nullable(),
 })
 export const decision = z.union([referral, receipt])
-export type Decision = z.infer<typeof decision>
+export const intervention = referral.extend({
+  reason: z.enum(bases),
+  outcome: z.enum(['applied', 'released', 'declined', 'forwarded']).nullable(),
+})
+export type Decision = z.infer<typeof decision> | z.infer<typeof intervention>
 const scope = z.strictObject({
   case: id,
   revision,

@@ -2,22 +2,10 @@
 import { describe, expect, it } from 'vitest'
 
 import type { AdminVocabulary } from '@/contracts/user-data'
-import {
-  byVersion,
-  cleanReason,
-  formatBytes,
-  materialQuery,
-  share,
-} from '@/features/user-data/model/user-data'
+import { formatBytes } from '@/lib/format-bytes'
+import { byVersion, share } from '@/features/user-data/model/user-data'
 
 describe('user-data model', () => {
-  it('builds the material query only when something is given', () => {
-    expect(materialQuery({ owner: '', materialId: '', disabled: false })).toBeNull()
-    expect(materialQuery({ owner: ' alice ', materialId: '', disabled: true })).toBe(
-      'owner=alice&disabled=true',
-    )
-  })
-
   it('groups descriptions by vocabulary version, current first', () => {
     const data = {
       version: 2,
@@ -34,10 +22,9 @@ describe('user-data model', () => {
     ])
   })
 
-  it('formats sizes, shares and reasons', () => {
+  it('formats sizes and shares', () => {
     expect(formatBytes(512)).toBe('512 B')
     expect(formatBytes(1024 ** 3)).toBe('1.0 GB')
     expect(share(512 * 1024 ** 2, 1024 ** 3)).toBe(50)
-    expect(cleanReason(` ${'x'.repeat(100)} `)).toHaveLength(80)
   })
 })

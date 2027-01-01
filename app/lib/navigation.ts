@@ -5,7 +5,7 @@ import {
   Gauge,
   BookOpen,
   ListChecks,
-  ShieldBan,
+  Files,
   Settings,
   type LucideIcon,
 } from 'lucide-react'
@@ -21,7 +21,7 @@ export type AdminNavigationItem = {
     | 'userDataAccess'
     | 'userDataStandards'
     | 'userDataVocabulary'
-    | 'userDataMaterials'
+    | 'userDataRecords'
   icon: LucideIcon
   requiredRoles?: readonly string[]
   pinned?: boolean
@@ -73,11 +73,11 @@ export const adminNavigation: readonly AdminNavigationItem[] = [
     requiredRoles: rolesForPage('user-data-vocabulary'),
   },
   {
-    key: 'user-data-materials',
-    path: '/user-data/materials',
-    labelKey: 'userDataMaterials',
-    icon: ShieldBan,
-    requiredRoles: rolesForPage('user-data-materials'),
+    key: 'user-data-records',
+    path: '/user-data/records',
+    labelKey: 'userDataRecords',
+    icon: Files,
+    requiredRoles: rolesForPage('user-data-records'),
   },
   {
     key: 'settings',

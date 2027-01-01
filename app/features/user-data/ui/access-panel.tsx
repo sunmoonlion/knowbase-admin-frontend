@@ -16,7 +16,8 @@ import {
 } from '@/contracts/access-review'
 import { requestJson } from '@/lib/api/client'
 import { readJson } from '@/lib/api/read-json'
-import { formatBytes, share } from '../model/user-data'
+import { formatBytes } from '@/lib/format-bytes'
+import { share } from '../model/user-data'
 import { AccessDecision, ReportLookup } from '@/components/admin/access-decision'
 
 const base = '/api/admin/v1/user-data/access-reviews'

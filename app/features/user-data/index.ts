@@ -1,4 +1,4 @@
-export { MaterialsPanel } from './ui/materials-panel'
+export { RecordBrowser } from './ui/record-browser'
 export { AccessPanel } from './ui/access-panel'
 export { WorkPanel } from './ui/meaning-work'
 export { ImportPanel } from './ui/import-panel'
