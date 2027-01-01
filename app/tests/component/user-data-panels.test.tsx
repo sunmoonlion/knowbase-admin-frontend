@@ -4,7 +4,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { NextIntlClientProvider } from 'next-intl'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { MaterialsPanel, UsagePanel } from '@/features/user-data'
+import { MaterialsPanel, UsagePanel, VocabularyPanel } from '@/features/user-data'
 import messages from '@/messages/zh-CN.json'
 
 const MATERIAL = {
@@ -41,6 +41,53 @@ function page(children: React.ReactNode) {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('user data panels', () => {
+  it.each([true, false])('按已发布规则查身份字段，只读并拒绝无修订的答复 %s', async (valid) => {
+    const load = vi.fn(async () =>
+      json({
+        version: 2,
+        descriptions: [],
+        vocabulary: {
+          version: 2,
+          doc_classes: {},
+          doc_types: {},
+          editions: {},
+          topics: {},
+          classification_revision: 1,
+          industries: [],
+          specialties: [],
+          languages: {},
+          formats: {},
+        },
+        publication: {
+          source: 'knowbase.publication',
+          revision: valid ? '2' : '',
+          digest: '9'.repeat(64),
+          rules: {
+            observation: {
+              label: '独立发布的观测',
+              description: '按时点和口径比较',
+              fields: ['observed_at', 'basis'],
+              instants: ['observed_at'],
+              calendar: [],
+              relations: false,
+            },
+          },
+        },
+      }),
+    )
+    vi.stubGlobal('fetch', load)
+    page(<VocabularyPanel editor={null} />)
+    if (valid) {
+      const panel = await screen.findByRole('region', { name: '知识身份规则' })
+      fireEvent.click(screen.getByText(/独立发布的观测/))
+      expect(panel).toHaveTextContent('观测时点')
+      expect(panel).toHaveTextContent('口径')
+      expect(panel).toHaveTextContent('knowbase.publication')
+      expect(panel.querySelector('input,button')).toBeNull()
+    } else expect(await screen.findByRole('alert')).toHaveTextContent('没取到词表')
+    expect(load).toHaveBeenCalledTimes(1)
+  })
+
   it('lists usage per user', async () => {
     vi.stubGlobal(
       'fetch',

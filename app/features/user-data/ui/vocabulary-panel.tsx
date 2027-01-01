@@ -1,14 +1,16 @@
 'use client'
 
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 
 import { useVocabulary } from '../api/user-data'
+import { identityField } from '@/lib/identity-field'
 import { byVersion, typeName } from '../model/user-data'
 
 import { ClassificationPanel, type EditorSession } from './classification-panel'
 
 export function VocabularyPanel({ editor }: { editor: EditorSession | null }) {
   const t = useTranslations('userData.vocabulary')
+  const zh = useLocale() === 'zh-CN'
   const vocabulary = useVocabulary()
   const data = vocabulary.data
   return (
@@ -20,11 +22,46 @@ export function VocabularyPanel({ editor }: { editor: EditorSession | null }) {
           {t('failed')}
         </p>
       ) : null}
-      {data ? (
+      {data && !vocabulary.isError ? (
         <>
           <section className="reference-card">
             <h2>{t('current', { version: data.version })}</h2>
             <p className="reference-notice">{t('rule')}</p>
+          </section>
+          <section className="reference-card space-y-3 wrap-anywhere" aria-label={t('identity')}>
+            <h2>{t('identity')}</h2>
+            <p>
+              {data.publication.source} · {t('ruleVersion', { version: data.publication.revision })}
+            </p>
+            <p className="text-sm">{t('identityUse')}</p>
+            {Object.entries(data.publication.rules).map(([code, rule]) => (
+              <details key={code} className="border-t">
+                <summary className="cursor-pointer py-3 font-medium">
+                  {rule.label} · {code}
+                </summary>
+                <p>{rule.description}</p>
+                <p className="mt-2 text-sm">
+                  {rule.fields.map((k) => identityField(k, zh)).join(' · ')}
+                </p>
+                {rule.calendar.length > 0 && (
+                  <p className="text-sm">
+                    {t('calendar')} · {rule.calendar.map((k) => identityField(k, zh)).join(' · ')}
+                  </p>
+                )}
+                {rule.instants.length > 0 && (
+                  <p className="text-sm">
+                    {t('instants')} · {rule.instants.map((k) => identityField(k, zh)).join(' · ')}
+                  </p>
+                )}
+                {rule.relations && <p className="text-sm">{t('relations')}</p>}
+              </details>
+            ))}
+            <details>
+              <summary className="cursor-pointer py-3 text-sm">
+                SHA-256 · {data.publication.digest.slice(0, 12)}
+              </summary>
+              <code className="break-all">{data.publication.digest}</code>
+            </details>
           </section>
           <section className="reference-card" aria-label={t('distribution')}>
             <h2>{t('distribution')}</h2>

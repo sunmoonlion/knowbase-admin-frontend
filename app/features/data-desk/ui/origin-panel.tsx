@@ -3,22 +3,8 @@
 import { useState } from 'react'
 import { useOrigin, type Scope, type Source } from '../api/origin'
 
-const fieldNames: Record<string, [string, string]> = {
-  issuer: ['发布方', 'Issuer'],
-  publication: ['原发布编号', 'Publication'],
-  revision: ['来源修订', 'Source revision'],
-  edition: ['版本形态', 'Edition'],
-  corrects: ['被更正的修订', 'Prior revision'],
-  document_type: ['资料类型', 'Document type'],
-  subject: ['主体', 'Subject'],
-  period_start: ['期间开始', 'Period start'],
-  period_end: ['期间结束', 'Period end'],
-  disclosed_on: ['披露日', 'Disclosure date'],
-  market: ['市场', 'Market'],
-  series: ['表种', 'Series'],
-  business_date: ['业务日', 'Business date'],
-  session: ['场次', 'Session'],
-}
+import { identityField } from '@/lib/identity-field'
+
 const btn = 'min-h-10 rounded-md border px-4 text-sm disabled:opacity-50'
 const field = 'mt-1 block min-h-10 w-full rounded-md border bg-background px-2'
 export function OriginPanel({ zh, ...scope }: Scope & { zh: boolean }) {
@@ -50,7 +36,7 @@ export function OriginPanel({ zh, ...scope }: Scope & { zh: boolean }) {
     ),
   }
   const notice = problem && <p role="alert">{messages[problem]}</p>
-  const name = (k: string) => fieldNames[k]?.[zh ? 0 : 1] ?? k
+  const name = (k: string) => identityField(k, zh)
   if (result)
     return (
       <section role="status" className="space-y-2 rounded-lg border p-4 wrap-anywhere">
@@ -116,6 +102,22 @@ export function OriginPanel({ zh, ...scope }: Scope & { zh: boolean }) {
   const review = check?.assessment.review ?? query.data
   if (!review) return <p role="status">{t('正在核对出处…', 'Checking sources…')}</p>
   const note: Record<string, string> = {
+    unknown_rule: t(
+      '尚无适用的身份规则。保留原件待核，或退回来源。',
+      'No identity rule is available. Keep the evidence pending or return it to the source.',
+    ),
+    invalid_relation: t(
+      '关联发布与本次编号或版本形态不符。',
+      'Check the related publication and edition.',
+    ),
+    relation_unverified: t(
+      '无法按发布方、编号、版本形态和修订查到有效原记录。',
+      'No matching earlier publication by this issuer was verified.',
+    ),
+    conflicting_evidence: t(
+      '同一修订的来源依据不一致。',
+      'Conflicting evidence for the same revision.',
+    ),
     conflicting_content: t(
       '同一来源修订的内容不同，保留两份证据。',
       'Different content for the same source revision. Both copies are retained.',
@@ -156,7 +158,20 @@ export function OriginPanel({ zh, ...scope }: Scope & { zh: boolean }) {
         {Array.from(new Set([...review.required, ...Object.keys(row.fields)])).map((k) => (
           <div className="contents" key={k}>
             <dt>{name(k)}</dt>
-            <dd className="min-w-0">{row.fields[k] || '—'}</dd>
+            <dd className="min-w-0">
+              {k === 'related_kind' && row.fields[k] === 'erratum'
+                ? t('另发勘误', 'Separate erratum')
+                : k === 'related_kind' && row.fields[k] === 'replaces'
+                  ? t('另行替代', 'Replacement')
+                  : row.fields[k] || '—'}
+              {at === 'incoming' &&
+                review.normalized[k] &&
+                review.normalized[k] !== row.fields[k] && (
+                  <p>
+                    {t('用于核对', 'Compared as')} · {review.normalized[k]}
+                  </p>
+                )}
+            </dd>
           </div>
         ))}
       </dl>
@@ -179,8 +194,21 @@ export function OriginPanel({ zh, ...scope }: Scope & { zh: boolean }) {
         {t('版本与出处 · 核对是否同一份', 'Compare versions and sources')}
       </h3>
       <p>
-        {review.rule} · {t('规则修订', 'Rule revision')} {review.policy}
+        {review.rule}
+        {review.kind !== review.rule && ' · ' + review.kind} · {t('规则修订', 'Rule revision')}{' '}
+        {review.policy}
+        {review.received_policy !== review.policy && (
+          <>
+            {' '}
+            ·{' '}
+            {t(
+              '送达时采用第 ' + review.received_policy + ' 版',
+              'Received under revision ' + review.received_policy,
+            )}
+          </>
+        )}
       </p>
+      {review.description && <p>{review.description}</p>}
       <p>
         {note[review.reason] ??
           t(
