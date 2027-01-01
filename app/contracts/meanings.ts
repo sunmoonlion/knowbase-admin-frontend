@@ -18,10 +18,10 @@ export const choices = {
   statement: ['balance', 'income', 'cashflow'],
 } as const
 
-const digest = z.string().regex(/^[a-f0-9]{64}$/)
-const identifier = z.string().min(1)
+export const digest = z.string().regex(/^[a-f0-9]{64}$/)
+export const identifier = z.string().min(1)
 const use = z.object({ application: z.enum(choices.application), purpose: z.enum(choices.purpose) })
-const definition = z.object({
+export const definition = z.object({
   source: z.enum(choices.source),
   revision: identifier,
   concept: z.object({
@@ -48,7 +48,7 @@ export const directory = z.object({
 })
 
 const scope = z.enum(['public', 'organization', 'personal'])
-const origin = z.object({
+export const origin = z.object({
   source: z.enum(choices.source),
   revision: identifier,
   purpose: z.enum(choices.purpose),

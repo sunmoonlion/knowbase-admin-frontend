@@ -169,7 +169,8 @@ function Evidence({ row }: { row: Definition }) {
   )
 }
 
-export function MeaningPanel({ actor }: { actor: string }) {
+export function MeaningPanel({ actor }: { actor: string }): React.JSX.Element {
+  const w = useTranslations('work')
   const t = useTranslations('meanings')
   const pages = useTranslations('userData.pages')
   const params = new URLSearchParams(useSearchParams().toString())
@@ -193,9 +194,17 @@ export function MeaningPanel({ actor }: { actor: string }) {
     <section className="reference-card text-sm wrap-anywhere" aria-label={t('title')}>
       <h2>{t('title')}</h2>
       <p className="text-muted-foreground">{t('notice')}</p>
-      <a href="?view=imports" className="secondary-button">
-        {t('batches')}
-      </a>
+      <div className="reference-actions">
+        <a href="?view=definitions" className="secondary-button">
+          {w('title')}
+        </a>
+        <a href="?view=mappings" className="secondary-button">
+          {w('mappingTitle')}
+        </a>
+        <a href="?view=imports" className="secondary-button">
+          {t('batches')}
+        </a>
+      </div>
       <Filters
         key={params.toString()}
         params={params}

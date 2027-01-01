@@ -63,6 +63,7 @@ function Rows({
   lookup: (id: string) => void
 }): JSX.Element {
   const t = useTranslations('imports')
+  const work = useTranslations('work')
   const [issues, filter] = useState(false)
   const held = data.rows.filter((r) => ['conflict', 'missing'].includes(r.status))
   const correction = (code: string): string | undefined =>
@@ -124,6 +125,16 @@ function Rows({
               {r.code} · {r.label ?? t('absent')}
             </h4>
             <p>{t(r.status)}</p>
+            {operation && r.status === 'eligible' && (
+              <a
+                className="inline-block py-2 underline"
+                href={
+                  '?view=definitions&batch=' + operation + '&code=' + encodeURIComponent(r.code)
+                }
+              >
+                {work('startDraft')}
+              </a>
+            )}
             {r.replaces && (
               <p>
                 {t('was')} · {r.replaces}
