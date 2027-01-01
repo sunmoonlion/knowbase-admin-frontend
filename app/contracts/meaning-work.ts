@@ -86,7 +86,16 @@ const summary = anchor.extend({
   digest,
 })
 const snapshot = summary.extend({ document })
+const fieldUse = z.object({
+  version: key,
+  drafts: count,
+  facts: count,
+  pending: count,
+  sent: count,
+})
 export const preview = z.object({
+  usage: fieldUse.nullable(),
+  usage_digest: digest.nullable(),
   current: key.nullable(),
   clearance: digest.nullable(),
   checked: identifier.nullable(),
@@ -126,6 +135,7 @@ export const desk = z.object({
   states: z.array(
     z.object({
       document,
+      usage: fieldUse.nullable(),
       version: key,
       revision: count,
       operation: key,

@@ -463,6 +463,8 @@
     "dependencies": "Direct dependencies",
     "affected": "Direct and indirect dependents",
     "refs": "Uses in the source contracts",
+    "fieldUses": "Mapping drafts {drafts} · Values {facts} · Pending {pending} · Dispatched {sent}",
+    "inspectFields": "Check source rows and standard values",
     "unknownImpact": "Only authorized references are shown. Check unresolved facts, content groups, methods and public commitments at their source.",
     "issue": {
       "conflict": "An applicable rule already exists in this direction. Resolve the conflict before approval.",

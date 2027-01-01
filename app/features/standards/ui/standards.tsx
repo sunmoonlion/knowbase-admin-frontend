@@ -68,7 +68,9 @@ function Fields(props: Page) {
   const { zh } = session
   const p = new URLSearchParams(query)
   const result = useStandard(session.actor, 'fields?' + query, fields)
-  const advanced = ['material', 'version', 'edition', 'period', 'scope'].filter((k) => p.has(k))
+  const advanced = ['meaning', 'material', 'version', 'edition', 'period', 'scope'].filter((k) =>
+    p.has(k),
+  )
   const field = (name: string, label: string, type = 'text') => (
     <label className="schema-field min-w-0">
       {label}
@@ -112,6 +114,8 @@ function Fields(props: Page) {
           </summary>
           <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {field('material', zh ? '资料号' : 'Document ID')}
+            {session.maintainer &&
+              field('meaning', zh ? '含义、角色或维度修订号' : 'Term, role or dimension version')}
             {field('version', zh ? '资料版（需资料号）' : 'Version (requires ID)', 'number')}
             {field(
               'edition',

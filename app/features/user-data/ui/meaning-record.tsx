@@ -3,6 +3,26 @@ import { useTranslations } from 'next-intl'
 import type { Desk, Document, Impact, Receipt, Summary } from '@/contracts/meaning-work'
 import { reference, topics } from './meaning-edit'
 
+export function FieldUses({ use }: { use: Impact['usage'] }): JSX.Element | null {
+  const t = useTranslations('work')
+  if (!use) return null
+  return (
+    <div className="space-y-1">
+      <p>
+        {t('fieldUses', {
+          drafts: use.drafts,
+          facts: use.facts,
+          pending: use.pending,
+          sent: use.sent,
+        })}
+      </p>
+      <a href={'standards?status=all&meaning=' + use.version} className="block py-2 underline">
+        {t('inspectFields')}
+      </a>
+    </div>
+  )
+}
+
 export type Lookup = (id: string) => void
 
 function Explanation({ value, data }: { value: Document; data?: Desk }): JSX.Element {
@@ -189,6 +209,7 @@ export function Evidence({ value, lookup }: { value: Impact; lookup?: Lookup }):
       {value.references.map((r) => (
         <p key={r}>{r}</p>
       ))}
+      <FieldUses use={value.usage} />
       <p>{t('unknownImpact')}</p>
       {value.issues.map((i) => (
         <p role="alert" key={i}>

@@ -32,6 +32,8 @@ const impact: Impact = {
   digest,
   sequence: 1,
   clearance: null,
+  usage: null,
+  usage_digest: null,
   checked: null,
   current: null,
   affected: [],
@@ -92,6 +94,7 @@ const desk: Desk = {
     {
       version: crypto.randomUUID(),
       operation: prior,
+      usage: null,
       revision: 1,
       sequence: 1,
       digest,

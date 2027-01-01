@@ -53,10 +53,30 @@ const source: Comparison = {
 }
 const draftId = crypto.randomUUID()
 const account = { code: 'IS.REVENUE', name: '营业收入', unit: '元', revision: 2 }
+const meaning = {
+  version: crypto.randomUUID(),
+  publication: crypto.randomUUID(),
+  digest: '4'.repeat(64),
+  role: crypto.randomUUID(),
+  dimensions: [{ axis: crypto.randomUUID(), field: 'consolidation' as const, value: 'group' }],
+}
+const defined = {
+  ...account,
+  revision: 1,
+  description: '合并报表列示的营业收入',
+  applies: '一般企业',
+  excludes: '银行和单体口径',
+  pin: meaning,
+  role: '报告主体',
+  axes: ['报表范围'],
+  since: '2024-01-01',
+  until: null,
+}
 const choices = {
   account_digest: '7'.repeat(64),
   account_revision: '2',
-  targets: [account],
+  definitions: [defined],
+  current: true,
   can_draft: true,
   base: 'statements-1',
   inputs: [{ label: '本期营业收入', unit: '万元' }],
@@ -64,6 +84,7 @@ const choices = {
 }
 const draft: Draft = {
   operation: draftId,
+  meaning,
   draft: draftId,
   version: 1,
   kind: 'draft',
@@ -160,14 +181,19 @@ it.each(['draft', 'trial'])(
         }
         expect(url.endsWith('/' + kind + 's')).toBe(true)
         sent++
+        if (kind === 'draft') expect(JSON.parse(String(init.body)).meaning).toEqual(meaning)
         op = JSON.parse(String(init.body)).operation
         throw new TypeError('lost')
       }),
     )
     const first = open()
     if (kind === 'draft') {
-      await button('保存草稿')
-      fireEvent.change(screen.getByLabelText(/共享科目/), { target: { value: account.code } })
+      expect(await button('保存草稿')).toBeDisabled()
+      fireEvent.change(screen.getByLabelText(/共享科目/), {
+        target: { value: meaning.publication },
+      })
+      expect(screen.getByText('合并报表列示的营业收入')).toBeVisible()
+      expect(screen.getByText(/报表范围 · 合并范围 = group/)).toBeVisible()
       fireEvent.change(screen.getByLabelText(/口径及依据/), {
         target: { value: draft.rule.reason },
       })
@@ -206,7 +232,7 @@ it('保存冲突保留本人意见，并列另一修订。撤岗后清除内容'
   )
   open()
   await button('保存草稿')
-  fireEvent.change(screen.getByLabelText(/共享科目/), { target: { value: account.code } })
+  fireEvent.change(screen.getByLabelText(/共享科目/), { target: { value: meaning.publication } })
   fireEvent.change(screen.getByLabelText(/口径及依据/), { target: { value: '我的独立意见' } })
   fireEvent.click(await button('保存草稿'))
   expect(await screen.findByText('核对附注')).toBeVisible()
@@ -232,6 +258,42 @@ const success = {
     ]),
   ),
 }
+it('含义修订已停用时能看原稿，不得按同名自动换版或提交试算', async () => {
+  let writes = 0
+  const replacement = {
+    ...defined,
+    revision: 2,
+    pin: { ...meaning, publication: crypto.randomUUID(), version: crypto.randomUUID() },
+  }
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init: RequestInit) => {
+      if (url.endsWith('/fields/' + row)) return Response.json(source)
+      if (url.endsWith('/choices/' + row))
+        return Response.json({
+          ...choices,
+          current: false,
+          definitions: [replacement],
+          revision: { current: draft, trial: success },
+        })
+      if (init.method === 'POST') writes++
+      return new Response('', { status: 403 })
+    }),
+  )
+  open()
+  expect(await screen.findByText(/所选含义已失效/)).toBeVisible()
+  expect(screen.getByLabelText(/共享科目/)).toHaveValue('')
+  expect(screen.getByLabelText(/口径及依据/)).toHaveValue(draft.rule.reason)
+  expect(screen.queryByText('按本版试算')).toBeNull()
+  expect(screen.getByText(/第 1 版试算/)).toBeVisible()
+  expect(screen.getByText(meaning.version)).toBeInTheDocument()
+  expect(screen.queryByText('核对影响清单')).toBeNull()
+  const button = screen.getByRole('button', { name: '保存草稿' })
+  expect(button).toBeDisabled()
+  fireEvent.submit(button.closest('form')!)
+  expect(writes).toBe(0)
+})
+
 const scope = {
   draft: draftId,
   version: 1,
@@ -325,7 +387,9 @@ function reviewApi(mode: 'lost' | 'return' | 'changed' | 'denied' | 'unverified'
 }
 
 async function decide(accept = true) {
-  fireEvent.click(await button('核对影响清单'))
+  const check = await button('核对影响清单')
+  expect(screen.getAllByText('含义修订与依据')).toHaveLength(1)
+  fireEvent.click(check)
   const send = await button(accept ? '同意映射' : '退回修订')
   expect(send).toBeDisabled()
   fireEvent.change(screen.getByLabelText('复核依据'), { target: { value: '已核合并口径' } })

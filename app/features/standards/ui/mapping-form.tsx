@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import type { Choices, Comparison, Mapping } from '@/contracts/standards'
+import type { Choices, Comparison, Mapping, Citation, Definition } from '@/contracts/standards'
 import type { Work } from '../api/standards'
+import { Binding } from './field-view'
 import { initial } from '../model/draft'
 import { MappingReview } from './mapping-review'
 import { TrialForm, TrialResults } from './trial-form'
@@ -12,7 +13,17 @@ const formulas = {
   difference: ['首行减第二行', 'Subtract second from first'],
 }
 
-export function Description({ rule, zh }: { rule: Mapping; zh: boolean }) {
+export function Description({
+  rule,
+  meaning,
+  option,
+  zh,
+}: {
+  rule: Mapping
+  meaning: Citation | null
+  option?: Definition
+  zh: boolean
+}) {
   return (
     <div className="space-y-1 rounded-lg border p-3">
       <p>
@@ -31,6 +42,7 @@ export function Description({ rule, zh }: { rule: Mapping; zh: boolean }) {
         {rule.precision}
       </p>
       <p>{rule.reason}</p>
+      {meaning && <Binding pin={meaning} option={option} zh={zh} />}
     </div>
   )
 }
@@ -44,26 +56,37 @@ export function MappingForm(props: Props) {
     release: options.base,
   }))
   const [rule, setRule] = useState(base.rule)
+  const [meaning, setMeaning] = useState<Citation | null>(current?.meaning ?? null)
+  const selected = options.definitions.find(
+    (d) =>
+      d.pin.publication === meaning?.publication &&
+      d.pin.digest === meaning.digest &&
+      d.code === rule.target,
+  )
   const [exceptions, setExceptions] = useState(rule.except_on.join(', '))
   const [broad, setBroad] = useState(false)
   const patch = (delta: Partial<Mapping>) => setRule((value) => ({ ...value, ...delta }))
   const conflict = base.draft?.operation !== current?.operation || base.release !== options.base
-  const outdated = !!current && current.base !== options.base
-  const dirty = outdated || JSON.stringify(rule) !== JSON.stringify(base.rule)
-  const unit = options.targets.find((t) => t.code === rule.target)?.unit ?? '—'
+  const outdated = !!current && !options.current
+  const dirty =
+    outdated ||
+    meaning?.publication !== base.draft?.meaning?.publication ||
+    JSON.stringify(rule) !== JSON.stringify(base.rule)
+  const unit = selected?.unit ?? '—'
   const lock = work.busy || !!work.outstanding
   const choices = options.inputs.filter((i) => i.label !== data.field.raw.label)
-  const able =
+  const editable =
     options.can_draft &&
     !!data.document &&
     !!data.subject &&
     data.field.raw.consolidation === 'consolidated' &&
-    !!data.field.raw.period_end &&
-    !!options.targets.length
+    !!data.field.raw.period_end
+  const able = editable && options.definitions.length > 0
   function discard() {
     const updated = initial(props)
     setBase({ draft: current, rule: updated, release: options.base })
     setRule(updated)
+    setMeaning(current?.meaning ?? null)
     setExceptions(updated.except_on.join(', '))
     setBroad(false)
   }
@@ -83,12 +106,12 @@ export function MappingForm(props: Props) {
           <div className="grid gap-3 lg:grid-cols-2">
             <div>
               {zh ? '本人输入' : 'Your input'}
-              <Description rule={rule} zh={zh} />
+              <Description rule={rule} meaning={meaning} zh={zh} />
             </div>
             {current && (
               <div>
                 {zh ? '当前草稿' : 'Current revision'} {current.version}
-                <Description rule={current.rule} zh={zh} />
+                <Description rule={current.rule} meaning={current.meaning} zh={zh} />
               </div>
             )}
           </div>
@@ -97,20 +120,38 @@ export function MappingForm(props: Props) {
           </button>
         </section>
       )}
+      {!options.definitions.length && (
+        <p role="status">
+          {zh
+            ? '当前没有期间、表格和维度均符合的已发布含义。请先核对业务含义。'
+            : 'No published definition fits this period, statement and dimensions. Review the definition first.'}
+        </p>
+      )}
+      {meaning && !selected && (
+        <p role="alert">
+          {zh
+            ? '所选含义已失效。修订时请重新选择。'
+            : 'This definition is no longer available. Choose a new one when revising.'}
+        </p>
+      )}
       {!able ? (
         <>
-          <p>
-            {zh
-              ? '当前权限或原行依据不足，只可核对，不能修订。'
-              : 'Read only. Check permissions and source evidence.'}
-          </p>
-          {current && <Description rule={current.rule} zh={zh} />}
+          {!editable && (
+            <p>
+              {zh
+                ? '当前权限或原行依据不足，只可核对，不能修订。'
+                : 'Read only. Check permissions and source evidence.'}
+            </p>
+          )}
+          {current && !conflict && (
+            <Description rule={current.rule} meaning={current.meaning} option={selected} zh={zh} />
+          )}
         </>
       ) : (
         <form
           onSubmit={(event) => {
             event.preventDefault()
-            if (conflict || lock) return
+            if (conflict || lock || !selected) return
             void work.send({
               kind: 'draft',
               data: {
@@ -120,6 +161,7 @@ export function MappingForm(props: Props) {
                 table_digest: data.field.table_digest,
                 base: base.release,
                 rule,
+                meaning: selected.pin,
               },
             })
           }}
@@ -152,20 +194,31 @@ export function MappingForm(props: Props) {
               </select>
             </label>
             <label className="schema-field min-w-0">
-              {zh ? '共享科目' : 'Shared account'}
+              {zh ? '共享科目与业务含义修订' : 'Shared account and definition revision'}
               <select
                 required
-                value={rule.target}
-                onChange={(e) => patch({ target: e.target.value })}
+                value={selected?.pin.publication ?? ''}
+                onChange={(e) => {
+                  const choice = options.definitions.find(
+                    (d) => d.pin.publication === e.target.value,
+                  )
+                  setMeaning(choice?.pin ?? null)
+                  patch({ target: choice?.code ?? '' })
+                }}
               >
                 <option value="">{zh ? '按含义选择' : 'Select by meaning'}</option>
-                {options.targets.map((x) => (
-                  <option key={x.code} value={x.code}>
-                    {x.name} · {x.code}（{x.unit}）
+                {options.definitions.map((x) => (
+                  <option key={x.pin.publication} value={x.pin.publication}>
+                    {x.name} · {x.code}（{x.unit}） · {x.revision} · {x.pin.publication.slice(0, 8)}
                   </option>
                 ))}
               </select>
             </label>
+            {selected && (
+              <div className="sm:col-span-2">
+                <Binding pin={selected.pin} option={selected} zh={zh} />
+              </div>
+            )}
             {!rule.subject && (
               <label className="sm:col-span-2">
                 <input
@@ -308,7 +361,11 @@ export function MappingForm(props: Props) {
               />
             </label>
             <div className="reference-actions sm:col-span-2">
-              <button type="submit" className="primary-button" disabled={!!current && !dirty}>
+              <button
+                type="submit"
+                className="primary-button"
+                disabled={!selected || (!!current && !dirty)}
+              >
                 {zh ? '保存草稿' : 'Save draft'}
               </button>
               {dirty && (
@@ -320,16 +377,21 @@ export function MappingForm(props: Props) {
           </fieldset>
         </form>
       )}
-      {outdated && (
-        <p role="status">
-          {zh
-            ? '本草稿基于较早规则。核对现行规则并保存新修订后重新试算。'
-            : 'This draft uses earlier rules. Check the active rules, save a new revision and run a new trial.'}
-        </p>
+      {outdated && !conflict && (
+        <section className="space-y-3">
+          <p role="status">
+            {zh
+              ? '原修订仅供查证。核对现行规则与含义，保存新修订后才能重新试算。'
+              : 'Previous revision. Check the active rule and definition, then save a new revision before running a new trial.'}
+          </p>
+          {able && <Description rule={current.rule} meaning={current.meaning} zh={zh} />}
+        </section>
       )}
-      {current && !dirty && !conflict && (
+      {options.revision?.trial && !conflict && (outdated || !dirty) && (
+        <TrialResults trial={options.revision.trial} zh={zh} />
+      )}
+      {current && !dirty && !conflict && selected && (
         <>
-          {options.revision?.trial && <TrialResults trial={options.revision.trial} zh={zh} />}
           {options.revision?.trial?.passed &&
             options.revision.trial.checks.history.new !== null &&
             current.base === options.base && (

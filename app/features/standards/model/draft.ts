@@ -15,7 +15,7 @@ export function initial({ data, options }: { data: Comparison; options: Choices 
       except_on: [],
       inputs: [{ label: raw.label, unit: raw.unit ?? '' }],
       formula: 'copy',
-      target: data.proposal?.code ?? '',
+      target: '',
       precision: 6,
       reason: '',
     }

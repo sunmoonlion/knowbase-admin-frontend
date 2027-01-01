@@ -21,6 +21,8 @@ const batch = {
   more: false,
   row: null,
   rule: null,
+  meaning: null,
+  available: true,
   items: [
     {
       id: item,

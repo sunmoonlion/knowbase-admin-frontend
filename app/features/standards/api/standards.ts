@@ -56,6 +56,8 @@ function matches(value: Result, request: ReceiptBody) {
       value.row === request.data.row &&
       value.base === request.data.base &&
       value.table_digest === request.data.table_digest &&
+      value.rule.target === request.data.rule.target &&
+      JSON.stringify(value.meaning) === JSON.stringify(request.data.meaning) &&
       value.version === request.data.version + 1 &&
       (!request.data.draft || value.draft === request.data.draft)
     )

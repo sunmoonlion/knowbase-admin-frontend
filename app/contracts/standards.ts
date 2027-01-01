@@ -8,6 +8,35 @@ const account = z.object({
   unit: z.string(),
   revision: z.number(),
 })
+const citation = z.object({
+  version: id,
+  publication: id,
+  digest: z.string().regex(/^[a-f0-9]{64}$/),
+  role: id,
+  dimensions: z.array(
+    z.object({
+      axis: id,
+      field: z.enum(['consolidation', 'currency', 'duration', 'unit']),
+      value: z.string(),
+    }),
+  ),
+})
+const definition = z.object({
+  pin: citation,
+  code: z.string(),
+  name: z.string(),
+  revision: z.number().int().positive(),
+  description: z.string(),
+  applies: z.string(),
+  excludes: z.string(),
+  role: z.string(),
+  axes: z.array(z.string()),
+  unit: z.string(),
+  since: optional,
+  until: optional,
+})
+export type Citation = z.infer<typeof citation>
+export type Definition = z.infer<typeof definition>
 const raw = z.object({
   id,
   number: z.number(),
@@ -46,6 +75,14 @@ const field = z.object({
       currency: z.string(),
       rule: z.string(),
       chart: z.number(),
+      meaning: z
+        .object({
+          pin: citation.nullable(),
+          name: optional,
+          revision: z.number().int().nullable(),
+          available: z.boolean(),
+        })
+        .nullable(),
       rows: z.array(z.number()),
     }),
   ),
@@ -93,6 +130,7 @@ export const draft = z.object({
   row: id,
   table_digest: z.string(),
   rule: mapping,
+  meaning: citation.nullable(),
 })
 export const examples = ['normal', 'negative', 'zero', 'missing', 'boundary'] as const
 const check = z.object({
@@ -207,6 +245,8 @@ export const publications = z.object({ items: z.array(summary), more: z.boolean(
 export const progress = summary.extend({
   row: id.nullable(),
   rule: mapping.nullable(),
+  meaning: citation.nullable(),
+  available: z.boolean(),
   items: z.array(calculation),
   more: z.boolean(),
 })
@@ -238,7 +278,8 @@ export const choices = z.object({
   base: z.string(),
   account_revision: z.string(),
   account_digest: z.string(),
-  targets: z.array(account),
+  definitions: z.array(definition),
+  current: z.boolean(),
   can_draft: z.boolean(),
   revision: revision.nullable(),
   inputs: z.array(operand),
@@ -272,6 +313,7 @@ export type ReceiptBody =
       kind: 'draft'
       data: Pick<Draft, 'base' | 'row' | 'table_digest' | 'rule' | 'version'> & {
         draft: string | null
+        meaning: Citation
       }
     }
   | {

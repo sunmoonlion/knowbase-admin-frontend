@@ -19,7 +19,7 @@ export function MappingEditor({ session, data }: { session: Session; data: Compa
   if (revoked) return <p role="alert">{problems.closed[zh ? 0 : 1]}</p>
   return (
     <>
-      <Evidence data={data} zh={zh} />
+      <Evidence data={data} zh={zh} maintainer />
       <section className="reference-card" aria-label={zh ? '映射办理' : 'Mapping actions'}>
         <Operation work={work} zh={zh} />
         {saved && (
@@ -50,7 +50,7 @@ export function MappingEditor({ session, data }: { session: Session; data: Compa
             <details open={!!query.error || saved.kind === 'review' || saved.kind === 'release'}>
               <summary>{zh ? '本次回执' : 'Operation receipt'}</summary>
               {saved.kind === 'draft' ? (
-                <Description rule={saved.rule} zh={zh} />
+                <Description rule={saved.rule} meaning={saved.meaning} zh={zh} />
               ) : saved.kind === 'release' ? (
                 <div className="space-y-2 wrap-anywhere">
                   <p>

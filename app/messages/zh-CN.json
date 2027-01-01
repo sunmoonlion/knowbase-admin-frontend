@@ -463,6 +463,8 @@
     "dependencies": "直接依赖的确切修订",
     "affected": "受影响的直接和间接引用",
     "refs": "来源契约中的使用位置",
+    "fieldUses": "映射稿 {drafts} 版 · 标准值 {facts} 项 · 未派 {pending} 项 · 已派待查 {sent} 项",
+    "inspectFields": "查对应原行和标准值",
     "unknownImpact": "仅列有权查证的引用。未核实的事实、内容组、方法和公开承诺须回原处核对，不能按零影响处理。",
     "issue": {
       "conflict": "同一方向已有适用规则。先核对差异，争议未解决不能核准。",

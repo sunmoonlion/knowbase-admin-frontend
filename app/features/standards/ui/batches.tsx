@@ -100,10 +100,17 @@ function Batch({ session, offset, id }: Page & { id: string }) {
       ) : (
         <>
           <Numbers data={data} zh={zh} />
+          {!data.available && !data.reversed_by && (
+            <p role="status">
+              {zh
+                ? '业务含义待核，暂不派发或重试。'
+                : 'Definition needs review. Dispatch and retry are suspended.'}
+            </p>
+          )}
           {data.rule && data.row && (
             <details>
               <summary>{zh ? '查看已发布的映射' : 'View published mapping'}</summary>
-              <Description rule={data.rule} zh={zh} />
+              <Description rule={data.rule} meaning={data.meaning} zh={zh} />
               <a href={'?tab=rules&row=' + data.row} className="secondary-button">
                 {zh ? '核对当时原行' : 'Check source row'}
               </a>

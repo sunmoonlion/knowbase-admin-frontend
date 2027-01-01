@@ -23,7 +23,7 @@ import { ApiClientError, requestJson } from '@/lib/api/client'
 import { readJson } from '@/lib/api/read-json'
 import { denied, useRecorded, type GovernanceSession } from '../api/recorded'
 import { MeaningEdit } from './meaning-edit'
-import { Difference, Evidence, List, RecordView, type Lookup } from './meaning-record'
+import { Difference, Evidence, FieldUses, List, RecordView, type Lookup } from './meaning-record'
 
 const path = '/api/admin/v1/user-data/meaning-work'
 const fields = [
@@ -298,6 +298,7 @@ function Decisions({ data, mapping, lookup, check }: Workspace & { check: Check 
               <a className="block py-2 underline" href={home(false) + '&uses=' + s.version}>
                 {t('byRef')}
               </a>
+              <FieldUses use={s.usage} />
               {rights.publish &&
                 s.operation !== head.operation &&
                 s.status !== 'block' &&

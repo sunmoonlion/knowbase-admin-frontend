@@ -232,7 +232,8 @@ export function BatchControl({ data, work, zh, failure }: Props & { failure?: st
   if (!data.can_control || data.reversed_by || work.outstanding) return null
   if (selection?.action === 'rollback')
     return <Withdrawal data={data} work={work} zh={zh} close={close} />
-  if (selection) return <Confirm {...selection} data={data} work={work} zh={zh} close={close} />
+  if (selection && (data.available || selection.action === 'pause'))
+    return <Confirm {...selection} data={data} work={work} zh={zh} close={close} />
   const action = data.paused ? 'resume' : 'pause'
   if (failure)
     return (
@@ -247,7 +248,7 @@ export function BatchControl({ data, work, zh, failure }: Props & { failure?: st
     )
   return (
     <div className="reference-actions">
-      {data.pending > 0 && (
+      {data.pending > 0 && (data.available || !data.paused) && (
         <button
           type="button"
           disabled={work.busy}

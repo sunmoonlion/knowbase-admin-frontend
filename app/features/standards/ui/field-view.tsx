@@ -1,4 +1,10 @@
-import type { Comparison, Observation, SourceField } from '@/contracts/standards'
+import type {
+  Citation,
+  Definition,
+  Comparison,
+  Observation,
+  SourceField,
+} from '@/contracts/standards'
 
 export const issues: Record<string, [string, string]> = {
   unmapped: ['没有获准的对应规则', 'No approved mapping'],
@@ -9,6 +15,7 @@ export const issues: Record<string, [string, string]> = {
   period: ['期间不符', 'Period mismatch'],
   position: ['缺少原文位置', 'Source position missing'],
   range: ['超出数值范围', 'Value out of range'],
+  meaning: ['业务含义待重核', 'Definition needs review'],
   ambiguous: ['多行冲突', 'Conflicting rows'],
 }
 const units: Record<string, [string, string]> = {
@@ -72,7 +79,79 @@ export function Entry({ row, zh, link }: { row: SourceField; zh: boolean; link: 
   )
 }
 
-export function Evidence({ data, zh }: { data: Comparison; zh: boolean }) {
+export function Binding({
+  pin,
+  option,
+  zh,
+  link = true,
+}: {
+  pin: Citation
+  option?: Definition
+  zh: boolean
+  link?: boolean
+}) {
+  const fields = { currency: '币种', duration: '期间', unit: '单位', consolidation: '合并范围' }
+  return (
+    <div className="space-y-1 wrap-anywhere">
+      {option && (
+        <>
+          <p className="font-medium">
+            {option.name} · {option.code} ·{' '}
+            {zh ? '第 ' + option.revision + ' 版' : 'Revision ' + option.revision}
+          </p>
+          <p>{option.description}</p>
+          <p>
+            {zh ? '适用' : 'Applies'} · {option.applies} · {option.since ?? '…'} —{' '}
+            {option.until ?? '…'}
+          </p>
+          <p>
+            {zh ? '排除' : 'Excludes'} · {option.excludes}
+          </p>
+        </>
+      )}
+      <p>
+        {zh ? '报告主体角色' : 'Reporting role'} · {option?.role ?? pin.role}
+      </p>
+      {pin.dimensions.map((a, i) => (
+        <p key={a.axis}>
+          {option?.axes[i] ?? a.axis} · {zh ? fields[a.field] : a.field} = {a.value}
+        </p>
+      ))}
+      <details>
+        <summary className="cursor-pointer py-2">
+          {zh ? '含义修订与依据' : 'Definition evidence'}
+        </summary>
+        <p>{pin.version}</p>
+        <p>SHA-256 · {pin.digest}</p>
+        {option && (
+          <p>
+            {pin.role} {pin.dimensions.map((a) => a.axis).join(' · ')}
+          </p>
+        )}
+      </details>
+      {link ? (
+        <a
+          href={'vocabulary?view=definitions&operation=' + pin.publication}
+          className="block py-2 underline"
+        >
+          {zh ? '查含义发布号' : 'Open definition release'} · {pin.publication}
+        </a>
+      ) : (
+        <p>{pin.publication}</p>
+      )}
+    </div>
+  )
+}
+
+export function Evidence({
+  data,
+  zh,
+  maintainer = false,
+}: {
+  data: Comparison
+  zh: boolean
+  maintainer?: boolean
+}) {
   const { raw, results } = data.field
   const scope =
     raw.consolidation === 'consolidated'
@@ -145,6 +224,21 @@ export function Evidence({ data, zh }: { data: Comparison; zh: boolean }) {
               <p>
                 {zh ? '科目版' : 'Account version'} {r.chart} · {r.rule}
               </p>
+              {r.meaning && (
+                <>
+                  <p>
+                    {r.meaning.name} · {r.meaning.revision} ·{' '}
+                    {r.meaning.available
+                      ? zh
+                        ? '可用'
+                        : 'Available'
+                      : zh
+                        ? '仅供查证，待重核'
+                        : 'Evidence only, review required'}
+                  </p>
+                  {r.meaning.pin && <Binding pin={r.meaning.pin} zh={zh} link={maintainer} />}
+                </>
+              )}
             </div>
           ))}
           {!results.length && <p>{data.field.mapping ?? '—'}</p>}
