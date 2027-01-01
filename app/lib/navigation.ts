@@ -4,7 +4,7 @@ import {
   TableProperties,
   Gauge,
   BookOpen,
-  HardDrive,
+  ListChecks,
   ShieldBan,
   Settings,
   type LucideIcon,
@@ -18,7 +18,7 @@ export type AdminNavigationItem = {
     | 'settings'
     | 'readingIndexes'
     | 'knowledgeDiagnostics'
-    | 'userDataUsage'
+    | 'userDataAccess'
     | 'userDataStandards'
     | 'userDataVocabulary'
     | 'userDataMaterials'
@@ -50,13 +50,13 @@ export const adminNavigation: readonly AdminNavigationItem[] = [
     icon: Gauge,
     requiredRoles: rolesForPage('knowledge-diagnostics'),
   },
-  // 用户资料：用量、词表、被禁用资料的处理（SDD 0044 第四节）
+  // 资料治理与按案核查
   {
-    key: 'user-data-usage',
-    path: '/user-data/usage',
-    labelKey: 'userDataUsage',
-    icon: HardDrive,
-    requiredRoles: rolesForPage('user-data-usage'),
+    key: 'user-data-access-reviews',
+    path: '/user-data/access-reviews',
+    labelKey: 'userDataAccess',
+    icon: ListChecks,
+    requiredRoles: rolesForPage('user-data-access-reviews'),
   },
   {
     key: 'user-data-standards',

@@ -3,13 +3,6 @@ import { option } from './classification'
 
 // 管理端看用户资料（后端 /api/admin/v1/user-data，SDD 0044 第四节）。答复一律过 zod。
 
-export const usageSchema = z.object({
-  quota_bytes: z.number().int(),
-  users: z.array(
-    z.object({ subject: z.string(), bytes_used: z.number().int(), materials: z.number().int() }),
-  ),
-})
-
 export const memberRule = z.object({
   label: z.string().min(1),
   description: z.string().min(1),
@@ -92,7 +85,6 @@ export const deletionSchema = z.object({
 
 export const purgeSchema = z.object({ purged: z.boolean(), result: z.string() })
 
-export type Usage = z.infer<typeof usageSchema>
 export type AdminVocabulary = z.infer<typeof adminVocabularySchema>
 export type AdminMaterial = z.infer<typeof adminMaterialSchema>
 export type Deletion = z.infer<typeof deletionSchema>

@@ -4,7 +4,8 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { NextIntlClientProvider } from 'next-intl'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { MaterialsPanel, UsagePanel, VocabularyPanel } from '@/features/user-data'
+import { AccessDecision } from '@/components/admin/access-decision'
+import { MaterialsPanel, AccessPanel, VocabularyPanel } from '@/features/user-data'
 import messages from '@/messages/zh-CN.json'
 
 const MATERIAL = {
@@ -106,19 +107,200 @@ describe('user data panels', () => {
     expect(load).toHaveBeenCalledTimes(1)
   })
 
-  it('lists usage per user', async () => {
+  it('换设备只凭原号查已交回意见，拒绝错号和失权后的旧意见', async () => {
+    const t = messages.userData.accessReviews
+    const id = crypto.randomUUID(),
+      operation = crypto.randomUUID()
+    const answer = {
+      operation,
+      case: id,
+      at: new Date().toISOString(),
+      revision: 2,
+      outcome: 'confirmed',
+    }
+    let calls = 0
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () =>
-        json({
-          quota_bytes: 1024 ** 3,
-          users: [{ subject: 'alice', bytes_used: 1024 ** 2, materials: 3 }],
-        }),
-      ),
+      vi.fn(async (url: string, init: RequestInit) => {
+        expect(init.method).toBe('GET')
+        if (url.endsWith('/access-reviews'))
+          return json({ items: [], after: null, checked_at: answer.at })
+        expect(url).toBe('/api/admin/v1/user-data/access-reviews/resolution?operation=' + operation)
+        calls++
+        if (calls === 1) return json({ ...answer, operation: crypto.randomUUID() })
+        if (calls === 2) return json(answer)
+        return json({}, calls === 3 ? 503 : 403)
+      }),
     )
-    page(<UsagePanel />)
-    expect(await screen.findByText('alice')).toBeInTheDocument()
-    expect(screen.getByText('1.0 MB')).toBeInTheDocument()
+    page(<AccessPanel actor="staff" csrf="test" locale="zh-CN" />)
+    fireEvent.change(screen.getByLabelText(t.operation), { target: { value: operation } })
+    const check = () => fireEvent.click(screen.getByRole('button', { name: t.lookup }))
+    check()
+    await screen.findByRole('alert')
+    expect(screen.queryByText(t.confirmed)).toBeNull()
+    check()
+    await screen.findByText(t.confirmed)
+    check()
+    await screen.findByText(t.unavailable)
+    expect(screen.getByText(t.confirmed)).toBeVisible()
+    check()
+    await waitFor(() => expect(screen.queryByText(t.confirmed)).toBeNull())
+    expect(calls).toBe(4)
+  })
+  it('用量仅列分派给我的版本，下一页拒绝时清空前页', async () => {
+    const id = crypto.randomUUID()
+    const endpoint = '/api/admin/v1/user-data/access-reviews'
+    const now = new Date().toISOString()
+    const route = vi.fn(async (url: string) =>
+      url === endpoint
+        ? json({
+            items: [
+              {
+                case: id,
+                revision: 2,
+                origin: crypto.randomUUID(),
+                reason: 'correction',
+                received: now,
+                beneficiary: 'personal',
+                material: crypto.randomUUID(),
+                version: 3,
+                bytes_used: 1024 ** 2,
+                quota_bytes: 1024 ** 3,
+              },
+            ],
+            checked_at: now,
+            after: id,
+          })
+        : json({}, 403),
+    )
+    vi.stubGlobal('fetch', route)
+    page(<AccessPanel actor="auditor" csrf="test" locale="zh-CN" />)
+    const link = await screen.findByRole('link', { name: '核查授权与使用' })
+    expect(link.getAttribute('href')).toContain('case=' + id + '&revision=2')
+    expect(screen.getByText(/1.0 MB/)).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: '查看更多' }))
+    await screen.findByRole('alert')
+    expect(screen.queryByText(/1.0 MB/)).toBeNull()
+    expect(route.mock.calls.map(([url]) => url)).toEqual([endpoint, endpoint + '?after=' + id])
+  })
+
+  it.each(['refer', 'resolve'] as const)(
+    '核查 %s 断包后查原号，刷新中断保留回执，失权清空',
+    async (mode) => {
+      const id = crypto.randomUUID(),
+        scope = { actor: crypto.randomUUID(), id, revision: 2, csrf: 'test' }
+      const refer = mode === 'refer',
+        t = messages.userData.accessReviews
+      let reads = 0,
+        writes = 0
+      let receipt: { operation: string } | undefined
+      const route = vi.fn(async (url: string, init: RequestInit) => {
+        const read = init.method === 'GET'
+        if (read && !receipt) return json(null)
+        if (!read) {
+          expect(new Headers(init.headers).get('X-CSRF-Token')).toBe('test')
+          writes++
+          receipt = {
+            ...JSON.parse(String(init.body)),
+            case: refer ? crypto.randomUUID() : id,
+            at: new Date().toISOString(),
+            ...(refer ? { origin: id, outcome: null } : {}),
+          }
+          throw new Error('lost')
+        }
+        expect(url).toContain('operation=' + receipt!.operation)
+        return ++reads === 1 ? json(receipt) : json({}, reads === 2 ? 503 : 403)
+      })
+      vi.stubGlobal('fetch', route)
+      const component = () => page(<AccessDecision mode={mode} target={scope} />)
+      const view = component()
+      fireEvent.change(await screen.findByRole('combobox'), {
+        target: { value: refer ? 'correction' : 'incomplete' },
+      })
+      const confirm = screen.getByRole('button', { name: refer ? t.submit : t.complete })
+      fireEvent.click(confirm)
+      fireEvent.click(confirm)
+      const check = await screen.findByRole('button', { name: t.refresh })
+      expect(screen.getByText(new RegExp(receipt!.operation))).toBeVisible()
+      fireEvent.click(check)
+      expect(await screen.findByText(t.unavailable)).toBeVisible()
+      expect(screen.getByText(new RegExp(receipt!.operation))).toBeVisible()
+      expect(screen.queryByRole('combobox')).toBeNull()
+      view.unmount()
+      component()
+      expect(await screen.findByRole('alert')).toHaveTextContent(t.failed)
+      expect(screen.queryByText(new RegExp(receipt!.operation))).toBeNull()
+      expect(writes).toBe(1)
+      expect(reads).toBe(3)
+    },
+  )
+  it('授权、关联和查阅分别显示，切换条件不带前页，收到跨版内容拒绝整页', async () => {
+    const t = messages.userData.accessReviews
+    const id = crypto.randomUUID(),
+      at = new Date().toISOString(),
+      grant = crypto.randomUUID()
+    const scope = {
+      case: id,
+      revision: 2,
+      origin: crypto.randomUUID(),
+      reason: 'correction',
+      received: at,
+      beneficiary: 'personal',
+      material: crypto.randomUUID(),
+      version: 3,
+      bytes_used: 937,
+      quota_bytes: 1024 ** 3,
+    }
+    const row = {
+      id: grant,
+      at,
+      version: 3,
+      app: 'knowfeed',
+      purpose: 'processing',
+      basis: 'processing',
+      authorization: grant,
+      task: null,
+      call: null,
+      revision: 1,
+      allowed: 'table',
+      operation: crypto.randomUUID(),
+      rule: 'statement-test-2',
+      renditions: [],
+      transfer: 'unverified',
+      current: 'ended',
+      until: null,
+      missing: false,
+    }
+    const route = vi.fn(async (url: string, init: RequestInit) => {
+      expect(url).toContain('/' + id + '/lookup')
+      expect(init.method).toBe('POST')
+      const req = JSON.parse(String(init.body))
+      if (req.match)
+        expect(req).toEqual({ revision: 2, by: 'authorization', match: grant, after: null })
+      const items = req.match
+        ? [{ ...row, kind: 'binding', version: 2 }]
+        : ['permission', 'binding', 'read', 'check'].map((kind) => ({
+            ...row,
+            kind,
+            id: crypto.randomUUID(),
+          }))
+      return json({ scope, items, after: items.at(-1)?.id, checked_at: at })
+    })
+    vi.stubGlobal('fetch', route)
+    page(
+      <AccessPanel actor="staff" csrf="token" locale="zh-CN" query={{ case: id, revision: '2' }} />,
+    )
+    await screen.findByText(new RegExp('^' + t.binding))
+    expect(screen.getByText(new RegExp(t.check))).toBeVisible()
+    expect(screen.getAllByRole('listitem')).toHaveLength(4)
+    expect(screen.getAllByText(/statement-test-2/)).toHaveLength(4)
+    fireEvent.change(screen.getByLabelText(t.by), { target: { value: 'authorization' } })
+    fireEvent.change(screen.getByLabelText(t.key), { target: { value: grant } })
+    fireEvent.click(screen.getByRole('button', { name: t.find }))
+    await screen.findByRole('alert')
+    expect(screen.queryByText(t.complete)).toBeNull()
+    expect(screen.queryByRole('listitem')).toBeNull()
+    expect(route).toHaveBeenCalledTimes(2)
   })
 
   it('disables with a reason and the CSRF token', async () => {

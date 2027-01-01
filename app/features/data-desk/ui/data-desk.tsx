@@ -6,6 +6,7 @@ import { LogoutButton } from '@/components/auth/logout-button'
 import { filterNavigationByRoles } from '@/lib/navigation'
 import { ReadingIndexes } from './reading-indexes'
 import { ReadingDecision } from './reading-decision'
+import { AccessDecision } from '@/components/admin/access-decision'
 import { QualityPanel } from './quality-panel'
 import { MemberPanel } from './member-panel'
 import { OriginPanel } from './origin-panel'
@@ -24,7 +25,7 @@ import {
 const navTitles: Record<string, string[]> = {
   'knowledge-diagnostics': ['取证服务检查', 'Evidence service'],
   'reading-indexes': ['正文索引', 'Text indexes'],
-  'user-data-usage': ['授权与使用', 'Usage'],
+  'user-data-access-reviews': ['授权与使用', 'Permissions and access'],
   'user-data-standards': ['标准化管理', 'Standardization'],
   'user-data-vocabulary': ['词表与分类', 'Vocabulary'],
   'user-data-materials': ['资料管理', 'Materials'],
@@ -63,6 +64,7 @@ export function DataDesk({ locale, initial }: { locale: string; initial: Identit
     zh
       ? row.label
       : {
+          access: 'Review permissions and access',
           origin: 'Check source evidence',
           members: 'Review records in a table',
           quality: 'Reading quality review',
@@ -140,9 +142,14 @@ export function DataDesk({ locale, initial }: { locale: string; initial: Identit
       : null
   const ReviewPanel =
     detail &&
-    { origin: OriginPanel, members: MemberPanel, quality: QualityPanel, job: null, return: null }[
-      detail.row.kind
-    ]
+    {
+      origin: OriginPanel,
+      members: MemberPanel,
+      quality: QualityPanel,
+      access: null,
+      job: null,
+      return: null,
+    }[detail.row.kind]
   const navigation = (
     <nav aria-label={t('管理导航', 'Administration navigation')} className="space-y-4 p-4 text-sm">
       <div className="text-muted-foreground">{t('工作台', 'Workspace')}</div>
@@ -467,6 +474,31 @@ export function DataDesk({ locale, initial }: { locale: string; initial: Identit
                   {...review}
                 />
               )}
+              {review && ['job', 'quality', 'members'].includes(detail.row.kind) && (
+                <AccessDecision
+                  key={'audit-' + review.id + review.revision}
+                  target={review}
+                  mode="refer"
+                />
+              )}
+              {detail.row.kind === 'access' &&
+                detail.row.area === 'governance' &&
+                desk.session.governance?.current === 'knowbase.audit' &&
+                detail.row.action === 'detail' && (
+                  <a
+                    className="block py-3 underline"
+                    href={
+                      '/' +
+                      locale +
+                      '/user-data/access-reviews?case=' +
+                      detail.row.id +
+                      '&revision=' +
+                      detail.row.revision
+                    }
+                  >
+                    {t('核查授权与使用', 'Check permissions and access')}
+                  </a>
+                )}
               {detail.row.kind === 'return' &&
                 detail.data.source_review &&
                 desk.session.supply?.current === 'knowfeed.collect_ops' && (

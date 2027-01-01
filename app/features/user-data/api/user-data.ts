@@ -8,7 +8,6 @@ import {
   adminVocabularySchema,
   deletionSchema,
   purgeSchema,
-  usageSchema,
 } from '@/contracts/user-data'
 import { requestJson } from '@/lib/api/client'
 import { readJson, seg } from '@/lib/api/read-json'
@@ -17,13 +16,6 @@ const BASE = '/api/admin/v1/user-data'
 const root = ['knowbase', 'user-data'] as const
 
 export const PAGE_SIZE = 50
-
-export function useUsage(offset: number) {
-  return useQuery({
-    queryKey: [...root, 'usage', offset],
-    queryFn: () => readJson(usageSchema, `${BASE}/usage?limit=${PAGE_SIZE + 1}&offset=${offset}`),
-  })
-}
 
 export function useVocabulary() {
   return useQuery({

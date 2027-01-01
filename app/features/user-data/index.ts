@@ -1,5 +1,5 @@
 export { MaterialsPanel } from './ui/materials-panel'
-export { UsagePanel } from './ui/usage-panel'
+export { AccessPanel } from './ui/access-panel'
 export { WorkPanel } from './ui/meaning-work'
 export { ImportPanel } from './ui/import-panel'
 export { MeaningPanel } from './ui/meaning-panel'

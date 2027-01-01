@@ -51,9 +51,3 @@ export function typeName(data: AdminVocabulary, docType: string | null) {
 export function cleanReason(raw: string) {
   return raw.trim().slice(0, 80)
 }
-
-export const paths = {
-  usage: '/user-data/usage',
-  vocabulary: '/user-data/vocabulary',
-  materials: '/user-data/materials',
-}
