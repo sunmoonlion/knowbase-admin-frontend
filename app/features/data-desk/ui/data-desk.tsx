@@ -32,6 +32,7 @@ const navTitles: Record<string, string[]> = {
   'user-data-access-reviews': ['授权与使用', 'Permissions and access'],
   'user-data-standards': ['标准化管理', 'Standardization'],
   'user-data-vocabulary': ['词表与分类', 'Vocabulary'],
+  'user-data-objects': ['对象管理', 'Objects'],
   'user-data-records': ['资料管理', 'Materials'],
   settings: ['界面设置', 'Settings'],
 }

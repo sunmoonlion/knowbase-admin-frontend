@@ -1,6 +1,7 @@
 import { rolesForPage } from './staff-access'
 import {
   BookA,
+  Network,
   TableProperties,
   Gauge,
   BookOpen,
@@ -22,6 +23,7 @@ export type AdminNavigationItem = {
     | 'userDataStandards'
     | 'userDataVocabulary'
     | 'userDataRecords'
+    | 'userDataObjects'
   icon: LucideIcon
   requiredRoles?: readonly string[]
   pinned?: boolean
@@ -78,6 +80,13 @@ export const adminNavigation: readonly AdminNavigationItem[] = [
     labelKey: 'userDataRecords',
     icon: Files,
     requiredRoles: rolesForPage('user-data-records'),
+  },
+  {
+    key: 'user-data-objects',
+    path: '/user-data/objects',
+    labelKey: 'userDataObjects',
+    icon: Network,
+    requiredRoles: rolesForPage('user-data-objects'),
   },
   {
     key: 'settings',
