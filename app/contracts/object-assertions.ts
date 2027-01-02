@@ -17,11 +17,10 @@ import {
   statement,
   type Statement,
 } from './object-view'
-import { sample, verdict } from './object-identities'
+import { sample, states, verdict } from './object-identities'
 
 const actions = z.enum(['submit', ...verdict.options, 'withdraw'])
 const stance = z.enum(['supports', 'disputes'])
-export const states = z.enum(['active', 'conflict', 'checking', 'inactive', 'updating'])
 export const account = profile.extend({
   pending: count,
   names: name.extend({ identity: id, operation: id, arrival: id }).array().min(1),

@@ -20,7 +20,8 @@ import {
 import type { Receipt as PublishedRule, Rule } from '@/contracts/object-rules'
 import { denied } from '@/lib/api/use-decision'
 import { check, graph, useFacts, type Desk, type Result, type Work } from '../api/assertions'
-import { DecisionFields, PeriodFields, periodInput } from './identity-review'
+import { DecisionFields } from './identity-review'
+import { PeriodFields, periodInput } from './identity-period'
 import { Restricted } from './source'
 
 type Fields = {

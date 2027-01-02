@@ -9,7 +9,8 @@ import {
   Paging,
   type Selection,
 } from '@/components/common/object-view'
-import { states, type Receipt } from '@/contracts/object-assertions'
+import type { Receipt } from '@/contracts/object-assertions'
+import { states } from '@/contracts/object-identities'
 import { denied } from '@/lib/api/use-decision'
 import { useRuleDesk } from '../api/rules'
 import { graph, useAction, useReview, useQueue, type Desk } from '../api/assertions'

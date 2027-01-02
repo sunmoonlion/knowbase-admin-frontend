@@ -271,3 +271,173 @@ it('对象治理分开空名录和待核关系，撤岗后不再显示来源', a
   expect(await screen.findByText('当前分派或证据已不可用。')).toBeVisible()
   expect(screen.queryByText('提出关系或属性')).not.toBeInTheDocument()
 })
+
+function correctedCandidate() {
+  const current = {
+    operation: crypto.randomUUID(),
+    identity: crypto.randomUUID(),
+    label: '同名站',
+    edition: source.edition,
+    identifier: 'R-19',
+    namespace: 'station',
+    reliable: true,
+    since: '2026-01-01T00:00:00+08:00',
+    precision: 'day',
+    ending: 'ongoing',
+    until: null,
+  }
+  const {
+    edition,
+    identifier,
+    namespace,
+    reliable,
+    identity,
+    operation,
+    label,
+    since,
+    precision,
+    ending,
+    until,
+  } = current
+  const row = {
+    candidate: crypto.randomUUID(),
+    revision: 2,
+    entity: 'operator',
+    version: 2,
+    edition,
+    status: 'approved',
+    identifier,
+    namespace,
+    reliable,
+  }
+  const claim = { label, since, precision, ending, until, basis: null }
+  const event = {
+    operation,
+    revision: 2,
+    identity,
+    proposal: crypto.randomUUID(),
+    recorded: draft.recorded,
+    action: 'approve',
+    reason: '核实版本',
+    claim,
+  }
+  const item = {
+    ...row,
+    rule: id,
+    active: true,
+    zone: 'Asia/Shanghai',
+    digest: 'a'.repeat(64),
+    own: false,
+    conflict: false,
+    matched: identity,
+    source: {
+      material: source.material,
+      channel: 'rail',
+      publication: null,
+      edition,
+      version: 2,
+      arrival: crypto.randomUUID(),
+      field: 'issuer',
+      kind: 'service',
+      evidence: '运营公告',
+      start: since,
+      end: null,
+      original: '公告1',
+    },
+    references: [current],
+    history: [
+      event,
+      {
+        ...event,
+        revision: 1,
+        operation: event.proposal,
+        action: 'submit',
+        proposal: null,
+        identity: null,
+      },
+    ],
+    impact: {
+      current,
+      links: [
+        {
+          ...{ since, until, ending, precision },
+          assertion: crypto.randomUUID(),
+          revision: 2,
+          subject: identity,
+          target: crypto.randomUUID(),
+          caption: '运营线路',
+          zone: 'Asia/Tokyo',
+          predicate: 'operates',
+          basis: 2,
+          pending: 0,
+          state: 'active',
+        },
+      ],
+      names: [],
+      references: [crypto.randomUUID()],
+      digest: '3'.repeat(64),
+    },
+  }
+  return { row, item }
+}
+
+it('更正前核对原认定、受影响关系和期间，丢失回包后只读原号且保留回执', async () => {
+  const { row, item } = correctedCandidate()
+  const posted: Record<string, string>[] = []
+  let reads = 0
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    if (url === root) return Response.json([grant])
+    if (url === path) return Response.json(view)
+    if (url === identities && init?.method === 'POST') {
+      posted.push(JSON.parse(String(init.body)))
+      throw Error('offline')
+    }
+    if (url.startsWith(identities + '?'))
+      return reads ? new Response(null, { status: 503 }) : Response.json({ ...offer, items: [row] })
+    if (url === identities + '/' + row.candidate) return Response.json(item)
+    if (posted[0] && url === root + '/identity-receipts/' + posted[0].operation) {
+      reads++
+      return Response.json({
+        operation: posted[0].operation,
+        candidate: row.candidate,
+        action: 'submit',
+        domain: grant.domain,
+        rule: id,
+        identity: item.matched,
+        revision: 3,
+        recorded: draft.recorded,
+        coverage: null,
+      })
+    }
+    return new Response(null, { status: 404 })
+  })
+  const ui = open()
+  await click('身份核对')
+  await click('比对证据')
+  await click('更正名称或有效期')
+  expect(screen.queryByLabelText('拟关联对象')).toBeNull()
+  fireEvent.change(screen.getByLabelText('证据所载名称'), { target: { value: '东山站' } })
+  expect(screen.getByLabelText('开始时间（含时区）')).toHaveValue(item.impact.current.since)
+  await click('预览更正')
+  expect(posted).toHaveLength(0)
+  expect(screen.getByText(/运营线路/)).toBeInTheDocument()
+  expect(screen.getByText(item.impact.references[0])).toBeInTheDocument()
+  fireEvent.change(screen.getByLabelText('办理理由'), { target: { value: '对照原版纠正录入错误' } })
+  fireEvent.click(screen.getByLabelText('已核对本项依据、有效期和影响'))
+  await click('确认提交复核')
+  expect(await screen.findByText(/未能确定是否已保存/)).toBeVisible()
+  expect(posted[0]).toMatchObject({
+    action: 'submit',
+    expected: 2,
+    impact: item.impact.digest,
+    digest: item.digest,
+    claim: { label: '东山站', basis: item.impact.current.operation },
+  })
+  ui.unmount()
+  open()
+  await click('身份核对')
+  await click('按原号查回')
+  expect(await screen.findByText(/已查到回执/)).toBeVisible()
+  expect(await screen.findByText(posted[0].operation)).toBeVisible()
+  expect([posted.length, reads]).toEqual([1, 1])
+})

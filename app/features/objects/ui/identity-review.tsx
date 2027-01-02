@@ -1,12 +1,8 @@
 import { useState, type FormEvent } from 'react'
-import { endings, precision } from '@/contracts/object-view'
-import {
-  proposal,
-  verdict,
-  type Case,
-  type Instruction,
-  type Term,
-} from '@/contracts/object-identities'
+import { statusLabels } from '@/components/common/object-view'
+import { PeriodText } from '@/components/common/object-evidence'
+import { Period, PeriodFields, periodInput } from './identity-period'
+import { proposal, verdict, type Case, type Instruction } from '@/contracts/object-identities'
 import type { Mandate } from '@/contracts/object-rules'
 
 export const states = {
@@ -26,17 +22,6 @@ export const actions = {
   reject: ['排除', 'Reject'],
   withdraw: ['撤回本项依据', 'Withdraw this evidence'],
   link: ['按可靠标识关联', 'Link by verified identifier'],
-}
-const ends = {
-  known: ['已知结束时间', 'Known end'],
-  ongoing: ['明确持续有效', 'Explicitly ongoing'],
-  unknown: ['结束时间未知', 'End unknown'],
-}
-const units = {
-  year: ['年', 'Year'],
-  month: ['月', 'Month'],
-  day: ['日', 'Day'],
-  instant: ['时刻', 'Instant'],
 }
 const flag = (value: boolean, zh: boolean) =>
   value ? (zh ? '可靠标识' : 'Reliable identifier') : zh ? '须人工核对' : 'Manual review required'
@@ -67,98 +52,105 @@ export function DecisionFields({
     </>
   )
 }
-function Period({ zh, v }: { zh: boolean; v: Term }): React.JSX.Element {
-  const n = zh ? 0 : 1
+function Impact({ zh, v }: { zh: boolean; v: Case }): React.JSX.Element | null {
+  const data = v.impact
+  if (!data) return null
+  const pending = v.status === 'submitted' ? v.history[0] : undefined
   return (
-    <p>
-      {v.label} · {units[v.precision][n]} · {v.since} — {v.until ?? ends[v.ending][n]}{' '}
-      {v.until && (zh ? '（不含）' : '(exclusive)')}
-    </p>
+    <section className="min-w-0 space-y-2 rounded-lg border p-3 break-all">
+      <h4 className="font-semibold">{zh ? '当前认定和更正影响' : 'Current approval and impact'}</h4>
+      <p>
+        {zh
+          ? '本次只更正这份依据记载的名称和期间。对象编号不变，原裁定与历史引用保留。'
+          : 'Correct only this source’s name and term. The identity, earlier decisions and historical references are retained.'}
+      </p>
+      <Period zh={zh} v={data.current} />
+      <p>
+        {zh ? '原认定号' : 'Original approval'} · <code>{data.current.operation}</code>
+      </p>
+      {pending?.claim && (
+        <>
+          <h5 className="font-semibold">{zh ? '待复核更正' : 'Proposed correction'}</h5>
+          <Period zh={zh} v={pending.claim} />
+          {pending.impact !== data.digest && (
+            <p role="alert">
+              {zh
+                ? '提交后影响已变化。请退回重核，不能沿用原预览。'
+                : 'The impact changed after submission. Return for another comparison before approval.'}
+            </p>
+          )}
+        </>
+      )}
+      <details>
+        <summary className="min-h-11 cursor-pointer py-2">
+          {zh ? '其他名称与标识' : 'Other names and identifiers'} {data.names.length}
+        </summary>
+        {data.names.map((a) => (
+          <div key={a.operation} className="border-t py-2">
+            <Period zh={zh} v={a} />
+            <p>
+              {a.namespace} · {a.identifier} · {a.edition}
+            </p>
+          </div>
+        ))}
+      </details>
+      <details open>
+        <summary className="min-h-11 cursor-pointer py-2">
+          {zh ? '关联关系及属性' : 'Relationships and attributes'} {data.links.length}
+        </summary>
+        {data.links.map((l) => (
+          <div key={l.assertion} className="border-t py-2">
+            <p>
+              {l.caption} · {statusLabels[l.state][zh ? 0 : 1]} · {zh ? '修订' : 'Revision'}{' '}
+              {l.revision} · {l.assertion}
+            </p>
+            <p>
+              {l.subject} {l.target && '→ ' + l.target}
+            </p>
+            <PeriodText value={l} zh={zh} />
+            <p>
+              {zh ? '依据' : 'Evidence'} {l.basis} · {zh ? '待核' : 'Pending'} {l.pending}
+            </p>
+          </div>
+        ))}
+      </details>
+      <details>
+        <summary className="min-h-11 cursor-pointer py-2">
+          {zh ? '引用原认定的公开记录' : 'Public records referencing this approval'}{' '}
+          {data.references.length}
+        </summary>
+        {data.references.map((r) => (
+          <p key={r}>{r}</p>
+        ))}
+      </details>
+    </section>
   )
 }
+
 function Claim({ v, zh }: { v: Case; zh: boolean }): React.JSX.Element {
   return (
     <>
-      <label className="schema-field">
-        {zh ? '拟关联对象' : 'Target'}
-        <select name="basis" required defaultValue="">
-          <option value="" disabled>
-            {zh ? '请比对时段后选择' : 'Compare terms first'}
-          </option>
-          <option value="new">{zh ? '新建独立对象' : 'New, distinct object'}</option>
-          {v.references.map((ref) => (
-            <option key={ref.operation} value={ref.operation}>
-              {ref.label} · {ref.identity} · {ref.since}
+      {!v.impact && (
+        <label className="schema-field">
+          {zh ? '拟关联对象' : 'Target'}
+          <select name="basis" required defaultValue="">
+            <option value="" disabled>
+              {zh ? '请比对时段后选择' : 'Compare terms first'}
             </option>
-          ))}
-        </select>
-      </label>
+            <option value="new">{zh ? '新建独立对象' : 'New, distinct object'}</option>
+            {v.references.map((ref) => (
+              <option key={ref.operation} value={ref.operation}>
+                {ref.label} · {ref.identity} · {ref.since}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <label className="schema-field">
         {zh ? '证据所载名称' : 'Name in evidence'}
-        <input name="label" maxLength={200} required />
+        <input name="label" maxLength={200} required defaultValue={v.impact?.current.label} />
       </label>
-      <PeriodFields zh={zh} zone={v.zone} />
-    </>
-  )
-}
-
-export function periodInput(data: FormData): {
-  precision: FormDataEntryValue | null
-  ending: FormDataEntryValue | null
-  since: string
-  until: string | null
-} {
-  return {
-    precision: data.get('precision'),
-    ending: data.get('ending'),
-    since: String(data.get('since')).trim(),
-    until: String(data.get('until') ?? '').trim() || null,
-  }
-}
-
-export function PeriodFields({ zh, zone }: { zh: boolean; zone: string }): React.JSX.Element {
-  const n = zh ? 0 : 1
-  const [end, change] = useState<Term['ending']>('unknown')
-  return (
-    <>
-      <p className="text-sm">
-        {zh
-          ? '按原文精度填写。年、月、日从当地期初零时起算，结束时点不包含在内。'
-          : 'Use the source precision. Calendar terms start at local midnight and exclude the end.'}{' '}
-        {zone}
-      </p>
-      <div className="grid gap-3 md:grid-cols-2">
-        <label className="schema-field">
-          {zh ? '时间精度' : 'Precision'}
-          <select name="precision" defaultValue="day">
-            {precision.options.map((u) => (
-              <option value={u} key={u}>
-                {units[u][n]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="schema-field">
-          {zh ? '结束条件' : 'End condition'}
-          <select name="ending" value={end} onChange={(e) => change(endings.parse(e.target.value))}>
-            {endings.options.map((u) => (
-              <option value={u} key={u}>
-                {ends[u][n]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="schema-field">
-          {zh ? '开始时间（含时区）' : 'Start with offset'}
-          <input name="since" required placeholder="2026-01-01T00:00:00+08:00" />
-        </label>
-        {end === 'known' && (
-          <label className="schema-field">
-            {zh ? '结束时间（含时区）' : 'End with offset'}
-            <input name="until" required placeholder="2027-01-01T00:00:00+08:00" />
-          </label>
-        )}
-      </div>
+      <PeriodFields zh={zh} zone={v.zone} initial={v.impact?.current} />
     </>
   )
 }
@@ -166,16 +158,27 @@ export function PeriodFields({ zh, zone }: { zh: boolean; zone: string }): React
 type Deciding = { zh: boolean; grant: Mandate; value: Case; send: (input: Instruction) => void }
 type Action = Exclude<Instruction['action'], 'scan'>
 function permitted(v: Case, g: Mandate): Action[] {
-  if (v.status === 'submitted' && v.active && g.can_review && !v.own) return [...verdict.options]
   const actions: Action[] = []
-  if (v.active && g.can_edit && ['pending', 'linked', 'returned'].includes(v.status))
+  if (v.status === 'submitted' && v.active && g.can_review && !v.own)
+    actions.push(
+      ...verdict.options.filter(
+        (a) => a !== 'approve' || v.impact?.digest === v.history[0]?.impact,
+      ),
+    )
+  if (
+    v.active &&
+    g.can_edit &&
+    v.status !== 'submitted' &&
+    (v.impact || ['pending', 'linked', 'returned'].includes(v.status))
+  )
     actions.push('submit')
-  if (g.can_publish && ['approved', 'linked'].includes(v.status)) actions.push('withdraw')
+  if (g.can_publish && (v.impact || v.status === 'linked')) actions.push('withdraw')
   return actions
 }
 function Decide({ zh, grant, value: v, send }: Deciding): React.JSX.Element {
   const [draft, set] = useState<{ action: Action; digest: string }>()
   const [invalid, error] = useState(false)
+  const [preview, review] = useState<Extract<Instruction, { action: 'submit' }>['claim']>()
   const n = zh ? 0 : 1
   const allowed = permitted(v, grant)
   if (!draft)
@@ -187,20 +190,36 @@ function Decide({ zh, grant, value: v, send }: Deciding): React.JSX.Element {
             key={a}
             onClick={() => {
               error(false)
+              review(undefined)
               set({ action: a, digest: v.digest })
             }}
           >
-            {actions[a][n]}
+            {v.impact && a === 'submit'
+              ? zh
+                ? '更正名称或有效期'
+                : 'Correct name or term'
+              : actions[a][n]}
           </button>
         ))}
       </div>
     )
   const { action } = draft
-  const stale = draft.digest !== v.digest
+  const stale = draft.digest !== v.digest || !allowed.includes(action)
+  const changing = action === 'submit' && v.impact
   function submit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault()
     if (stale || !allowed.includes(action)) return
     const data = new FormData(event.currentTarget)
+    if (changing && !preview) {
+      const next = proposal.safeParse({
+        label: data.get('label'),
+        ...periodInput(data),
+        basis: changing.current.operation,
+      })
+      error(!next.success)
+      if (next.success) review(next.data)
+      return
+    }
     const reason = String(data.get('reason') ?? '').trim()
     if (!reason) {
       error(true)
@@ -214,6 +233,10 @@ function Decide({ zh, grant, value: v, send }: Deciding): React.JSX.Element {
       reason,
     }
     if (action === 'submit') {
+      if (changing && preview) {
+        send({ ...base, action, claim: preview, impact: changing.digest })
+        return
+      }
       const value = proposal.safeParse({
         label: data.get('label'),
         ...periodInput(data),
@@ -234,9 +257,23 @@ function Decide({ zh, grant, value: v, send }: Deciding): React.JSX.Element {
             : 'This evidence and links relying solely on it will stop. Independent claims retain their own evidence.'}
         </p>
       )}
-      <fieldset className="min-w-0 space-y-3" disabled={stale}>
-        {action === 'submit' && <Claim zh={zh} v={v} />}
-        <DecisionFields zh={zh} />
+      <fieldset key={draft.digest} className="min-w-0 space-y-3" disabled={stale}>
+        {action === 'submit' && (
+          <fieldset className="min-w-0 space-y-2" disabled={!!preview}>
+            <Claim zh={zh} v={v} />
+          </fieldset>
+        )}
+        {changing && preview && (
+          <>
+            <h4 className="font-semibold">{zh ? '更正前后' : 'Before and after'}</h4>
+            <Period zh={zh} v={changing.current} />
+            <Period zh={zh} v={preview} />
+            <button type="button" className="secondary-button" onClick={() => review(undefined)}>
+              {zh ? '返回修改' : 'Edit correction'}
+            </button>
+          </>
+        )}
+        {(!changing || preview) && <DecisionFields zh={zh} />}
       </fieldset>
       {invalid && (
         <p role="alert">
@@ -255,15 +292,21 @@ function Decide({ zh, grant, value: v, send }: Deciding): React.JSX.Element {
       <div className="flex flex-wrap gap-2">
         {!stale && (
           <button type="submit" className="primary-button">
-            {zh ? '确认' : 'Confirm '}
-            {actions[action][n]}
+            {changing && !preview
+              ? zh
+                ? '预览更正'
+                : 'Preview correction'
+              : (zh ? '确认' : 'Confirm ') + actions[action][n]}
           </button>
         )}
         {stale && allowed.includes(action) && (
           <button
             type="button"
             className="secondary-button"
-            onClick={() => set({ action, digest: v.digest })}
+            onClick={() => {
+              review(undefined)
+              set({ action, digest: v.digest })
+            }}
           >
             {zh ? '已比对最新修订' : 'I compared the latest revision'}
           </button>
@@ -349,6 +392,7 @@ export function IdentityComparison(props: Deciding): React.JSX.Element {
           ))}
         </section>
       </div>
+      <Impact v={v} zh={zh} />
       {v.history.length > 0 && (
         <section className="space-y-2">
           <h4 className="font-semibold">{zh ? '办理记录' : 'Decision history'}</h4>
@@ -357,6 +401,11 @@ export function IdentityComparison(props: Deciding): React.JSX.Element {
               <p>
                 {actions[r.action][n]} · {zh ? '修订' : 'Revision'} {r.revision} · {r.recorded}
               </p>
+              {r.impact && r.claim?.basis && (
+                <p>
+                  {zh ? '更正原认定' : 'Corrects approval'} · {r.claim.basis}
+                </p>
+              )}
               {r.claim && (
                 <>
                   <Period zh={zh} v={r.claim} />

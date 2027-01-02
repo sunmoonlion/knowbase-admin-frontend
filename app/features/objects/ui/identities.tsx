@@ -265,6 +265,9 @@ export function Identities({ staff, grant }: { staff: Staff; grant: Mandate }): 
                         {v.namespace} · {zh ? '版本' : 'Version'} {v.version} ·{' '}
                         {states[v.status][index]} · {zh ? '修订' : 'Revision'} {v.revision}
                       </p>
+                      <p className="text-xs break-all">
+                        {zh ? '版本标识' : 'Edition ID'} · {v.edition}
+                      </p>
                     </div>
                     <button className="secondary-button" onClick={() => open(v.candidate)}>
                       {zh ? '比对证据' : 'Compare evidence'}

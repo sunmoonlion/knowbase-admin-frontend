@@ -58,7 +58,28 @@ const authority = term.extend({
 })
 export const verdict = z.enum(['approve', 'reject', 'return'])
 const manual = z.enum(['submit', 'withdraw', ...verdict.options])
+export const states = z.enum(['active', 'conflict', 'checking', 'inactive', 'updating'])
+const affected = interval.extend({
+  zone: label,
+  assertion: id,
+  revision: count.positive(),
+  subject: id,
+  target: ref,
+  caption: label,
+  predicate: code,
+  basis: count,
+  pending: count,
+  state: states,
+})
+const impact = z.strictObject({
+  current: authority,
+  names: authority.array(),
+  links: affected.array(),
+  references: id.array(),
+  digest,
+})
 const revision = z.strictObject({
+  impact: digest.optional(),
   operation: id,
   action: z.enum(['link', ...manual.options]),
   revision: count.positive(),
@@ -84,6 +105,7 @@ export const comparison = candidate
     zone: label,
     source,
     references: authority.array(),
+    impact: impact.optional(),
     history: revision.array(),
     digest,
     own: z.boolean(),
@@ -94,6 +116,21 @@ export const comparison = candidate
     (v) =>
       v.edition === v.source.edition &&
       v.version === v.source.version &&
+      (v.status !== 'approved' || !!v.impact) &&
+      (!v.impact ||
+        (v.impact.current.edition === v.edition &&
+          v.impact.current.namespace === v.namespace &&
+          v.impact.current.identifier === v.identifier &&
+          v.references.some(
+            (a) =>
+              a.operation === v.impact?.current.operation &&
+              a.identity === v.impact.current.identity,
+          ) &&
+          v.impact.names.every((a) => a.identity === v.impact?.current.identity) &&
+          v.impact.links.every(
+            (l) =>
+              l.subject === v.impact?.current.identity || l.target === v.impact?.current.identity,
+          ))) &&
       v.history.length === v.revision &&
       v.history.every((entry, index) => entry.revision === v.revision - index),
   )
@@ -122,7 +159,7 @@ export type Result = z.infer<typeof receipt>
 export type Instruction = { assignment: string; reason: string; digest: string } & (
   | { action: 'scan'; rule: string }
   | ({ candidate: string; expected: number } & (
-      | { action: 'submit'; claim: z.infer<typeof proposal> }
+      | { action: 'submit'; claim: z.infer<typeof proposal>; impact?: string }
       | { action: z.infer<typeof verdict>; proposal: string }
       | { action: 'withdraw' }
     ))
