@@ -45,7 +45,7 @@ const sample = {
   versions: [record],
   sources: [source],
   readings: [],
-  readable: true,
+  read_access: 'view',
   editable: true,
   description_revision: 0,
   paths: [],
@@ -90,7 +90,10 @@ it('跨版本、含私人标题或未派发的摘要全部拒收', () => {
   expect(detail.safeParse({ ...sample, record: hidden, versions: [hidden] }).success).toBe(false)
 })
 
-it.each(['classification', 'read'])('提交 %s 成功后断线，只查原号不重放', async (kind) => {
+const outcomes = ['classification', 'read', 'revoked', 'expired']
+it.each(outcomes)('提交 %s 成功后断线，只查原号不重放', async (state) => {
+  const revoked = state === 'revoked' || state === 'expired'
+  const kind = revoked ? 'read' : state
   const editing = kind === 'classification'
   const calls: string[] = []
   let status = 200
@@ -108,7 +111,11 @@ it.each(['classification', 'read'])('提交 %s 成功后断线，只查原号不
           specialties: [],
         },
       })
-    if (url === path) return answer(status === 200 ? sample : {}, status)
+    if (url === path)
+      return answer(
+        status === 200 ? (revoked && reply ? { ...sample, read_access: 'receipt' } : sample) : {},
+        status,
+      )
     if (url === path + '/classification/preview')
       return answer({ signature: digest, before: [], after: ['银行'] })
     if (url === path + '/' + kind) {
@@ -136,10 +143,11 @@ it.each(['classification', 'read'])('提交 %s 成功后断线，只查原号不
             more: false,
             content: null,
           }
+      if (state === 'expired') return answer({ ...reply, content: 'withdrawn text' })
       return answer({}, 503)
     }
     if (reply && url === base + (editing ? '/receipts/' : '/reads/') + reply.operation) {
-      status = 503
+      if (!revoked) status = 503
       return answer(reply)
     }
     return answer({}, 404)
@@ -162,6 +170,14 @@ it.each(['classification', 'read'])('提交 %s 成功后断线，只查原号不
     fireEvent.change(await screen.findByLabelText(t.reason), { target: { value: '复核来源' } })
     fireEvent.click(screen.getByText(t.save))
   } else fireEvent.click(await screen.findByText(t.original))
+  if (state === 'expired') {
+    await screen.findByText(t.receiptOnly)
+    expect(screen.queryByText(t.original)).toBeNull()
+    expect(screen.queryByText('withdrawn text')).toBeNull()
+    expect(screen.getByText(t.checked)).toBeTruthy()
+    expect(calls).toHaveLength(1)
+    return
+  }
   await screen.findByText(t.unknown)
   const op = String(reply?.operation)
   expect(
@@ -177,6 +193,13 @@ it.each(['classification', 'read'])('提交 %s 成功后断线，只查原号不
       screen.getByText(editing ? '已保存描述修订 1' : t.checked, { exact: false }),
     ).toBeTruthy(),
   )
+  if (revoked) {
+    await waitFor(() => expect(screen.queryByText(t.original)).toBeNull())
+    expect(screen.getByText(t.checked)).toBeTruthy()
+    expect(screen.getByText(new RegExp(op))).toBeTruthy()
+    expect(calls).toHaveLength(1)
+    return
+  }
   await screen.findByText(t.unavailable, { exact: false })
   expect(screen.getByText(editing ? '已保存描述修订 1' : t.checked, { exact: false })).toBeTruthy()
   expect(screen.getByText(new RegExp(op))).toBeTruthy()

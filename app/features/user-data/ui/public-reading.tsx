@@ -27,7 +27,8 @@ export function PublicReading({
   const params = useSearchParams()
   const [op, find] = useState(params.get('read') ?? '')
   const [display, show] = useState(false)
-  const choices: PublicRead[] = [{ pin: edition, field: 'original', part: 0 }]
+  const allowed = item.read_access === 'view'
+  const choices: PublicRead[] = allowed ? [{ pin: edition, field: 'original', part: 0 }] : []
   for (const r of item.readings) {
     if (r.pin && (r.kind === 'table' || r.kind === 'text' || r.kind === 'pages'))
       choices.push({ pin: r.pin, field: r.kind, part: 0 })
@@ -35,11 +36,12 @@ export function PublicReading({
   const proof = read.receipt
   const verified = proof?.operation
   useEffect(() => {
-    if (verified) void refresh()
-  }, [verified, refresh])
-  const current =
-    proof?.edition === edition &&
-    choices.some((c) => c.pin === proof.pin && c.field === proof.field)
+    if (verified || read.failure === 'invalid' || read.failure === 'changed') void refresh()
+  }, [verified, read.failure, refresh])
+  const current = proof?.edition === edition
+  const approved =
+    current && allowed && choices.some((c) => c.pin === proof.pin && c.field === proof.field)
+  if (display && (offline || (proof && !approved))) show(false)
   const locked = offline || read.busy || !!read.pending
   function part({ field, pin, part }: PublicRead) {
     show(true)
@@ -72,7 +74,7 @@ export function PublicReading({
   return (
     <section className="min-w-0 space-y-3 rounded-lg border p-4 text-sm">
       <h2 className="font-semibold">{t('read')}</h2>
-      <p>{t('pin')}</p>
+      <p>{t(allowed ? 'pin' : 'receiptOnly')}</p>
       <div className="flex flex-wrap gap-2">
         {choices.map((choice) => (
           <button
@@ -122,7 +124,7 @@ export function PublicReading({
               <p>
                 {t(proof.field)} · {t('part', { part: proof.part + 1 })}
               </p>
-              {display && proof.content ? (
+              {approved && display && proof.content ? (
                 <>
                   <pre className="bg-muted max-h-80 overflow-auto rounded p-3 [overflow-wrap:anywhere] whitespace-pre-wrap">
                     {proof.content}

@@ -309,7 +309,8 @@ export function RecordBrowser(user: Actor) {
         </>
       )}
       {key &&
-        entry.data?.readable &&
+        entry.data &&
+        entry.data.read_access !== 'none' &&
         (!error || (error instanceof AdminReadError && (!error.status || error.status >= 500))) && (
           <PublicReading
             key={key}

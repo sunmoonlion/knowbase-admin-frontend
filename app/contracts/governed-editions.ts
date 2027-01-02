@@ -88,7 +88,7 @@ export const detail = z
         reads: number,
       }),
     ),
-    readable: z.boolean(),
+    read_access: z.enum(['view', 'receipt', 'none']),
     editable: z.boolean(),
     description_revision: number.nullable(),
     groups: z.record(z.string(), paths),
@@ -101,6 +101,7 @@ export const detail = z
       d.versions.some((r) => r.edition === d.record.edition && r.version === d.record.version) &&
       d.versions.every((r) => r.material === d.record.material && r.public === d.record.public) &&
       d.history.every((r) => r.edition === d.record.edition) &&
+      (d.read_access === 'view' ? !d.record.disabled : d.readings.every((r) => r.pin === null)) &&
       (!d.editable ||
         (d.record.current && !d.record.disabled && d.description_revision !== null)) &&
       (d.record.public
@@ -108,8 +109,7 @@ export const detail = z
           d.versions.every((v) => d.sources.some((s) => s.edition === v.edition))
         : !d.editable &&
           !d.sources.length &&
-          !d.readable &&
-          d.readings.every((r) => r.pin === null) &&
+          d.read_access === 'none' &&
           d.description_revision === null &&
           !d.history.length &&
           !d.paths.length &&

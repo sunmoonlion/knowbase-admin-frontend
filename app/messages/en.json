@@ -421,6 +421,7 @@
       "readId": "Read operation ID",
       "checked": "Read confirmed. Lookup never returns content.",
       "closed": "Close preview",
+      "receiptOnly": "This edition is unavailable. You can still look up your original read receipt.",
       "pin": "Only this edition and approved renditions are available. Originals show text segments, the first sheet or the first PDF page.",
       "part": "Part {part}"
     },
