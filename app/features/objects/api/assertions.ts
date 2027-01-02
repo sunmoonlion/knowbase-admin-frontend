@@ -1,6 +1,7 @@
 import type { z } from 'zod'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { graphOptions, suffix, type GraphAPI } from '@/lib/object-queries'
+import { feedbackReceipt, type Reply, type FeedbackReceipt } from '@/contracts/object-feedback'
+import { feedbackQueries, graphOptions, suffix, type GraphAPI } from '@/lib/object-queries'
 import { id, records, fact } from '@/contracts/object-view'
 import { delivery, type PublicRead } from '@/contracts/governed-editions'
 import {
@@ -70,25 +71,30 @@ export function useQueue(d: Desk, filters: Filter) {
   })
 }
 
-export function useAction(d: Desk, select: (id: string) => void): Work {
+function useRefresh(d: Desk) {
   const client = useQueryClient()
+  return async () => {
+    try {
+      await client.refetchQueries(
+        { queryKey: ['object', scope(d)], type: 'active' },
+        { throwOnError: true },
+      )
+      return null
+    } catch (e) {
+      if (e instanceof Error) return e
+      throw e
+    }
+  }
+}
+
+export function useAction(d: Desk, select: (id: string) => void): Work {
+  const refresh = useRefresh(d)
   const { grant, staff } = d
   return useDecision<Instruction, Receipt>({
     storage: 'objects.assertions.' + staff.actor + '.' + grant.domain,
     schema: receipt,
     csrfToken: staff.csrfToken,
-    refresh: async () => {
-      try {
-        await client.refetchQueries(
-          { queryKey: ['object', scope(d)], type: 'active' },
-          { throwOnError: true },
-        )
-        return null
-      } catch (e) {
-        if (e instanceof Error) return e
-        throw e
-      }
-    },
+    refresh,
     refreshed: (r) => select(r.assertion),
     prepare: (input, operation) => ({
       path: base(d) + '/assertions',
@@ -154,4 +160,37 @@ export async function check(d: Desk, plan: Plan): Promise<Preview> {
   )
   if (result.position.line !== plan.line) throw new Error('Different line')
   return result
+}
+
+export function useFeedback(d: Desk) {
+  const refresh = useRefresh(d)
+  const { staff, grant } = d
+  const api = feedbackQueries({ scope: scope(d), domain: grant.domain, read: readJson, root })
+  const work = useDecision<Reply, FeedbackReceipt>({
+    storage: 'objects.feedback.' + staff.actor,
+    csrfToken: staff.csrfToken,
+    schema: feedbackReceipt,
+    refresh,
+    prepare: ({ feedback, ...data }, operation) => ({
+      path: base(d) + '/feedback/' + feedback,
+      body: { ...data, operation, assignment: grant.assignment },
+      reference: operation,
+    }),
+    matches: (ack, value) =>
+      ack.domain === grant.domain &&
+      ack.feedback === value.feedback &&
+      ack.revision === value.expected + 1 &&
+      ack.action === value.action,
+    lookup: (operation) =>
+      id.safeParse(operation).success
+        ? {
+            path: root + '/feedback-receipts/' + operation,
+            matches: (value) =>
+              value.operation === operation &&
+              value.action !== 'report' &&
+              value.action !== 'supplement',
+          }
+        : null,
+  })
+  return { api, work }
 }

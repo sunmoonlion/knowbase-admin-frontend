@@ -3,6 +3,8 @@
 import { useState } from 'react'
 import { denied } from '@/lib/api/use-decision'
 import { useDomains, type Staff } from '../api/rules'
+import { FeedbackResult, FeedbackList } from '@/components/common/object-feedback'
+import { useFeedback, type Desk } from '../api/assertions'
 import { Rules } from './rules'
 import { Identities } from './identities'
 import { Registry, Assertions } from './assertions'
@@ -11,6 +13,7 @@ const tabs = [
   ['身份核对', 'Identity review'],
   ['对象名录', 'Objects'],
   ['关系与属性审核', 'Review relations and attributes'],
+  ['问题反馈', 'Feedback'],
 ]
 
 export function ObjectDesk({ staff }: { staff: Staff }): React.JSX.Element {
@@ -18,6 +21,7 @@ export function ObjectDesk({ staff }: { staff: Staff }): React.JSX.Element {
   const [key, select] = useState('')
   const [tab, setTab] = useState(0)
   const [assertion, inspect] = useState('')
+  const [feedback, focus] = useState('')
   function open(tab: number, id = ''): void {
     inspect(id)
     setTab(tab)
@@ -46,6 +50,7 @@ export function ObjectDesk({ staff }: { staff: Staff }): React.JSX.Element {
           value={grant?.domain ?? ''}
           onChange={(e) => {
             select(e.target.value)
+            focus('')
             open(0)
           }}
         >
@@ -64,16 +69,18 @@ export function ObjectDesk({ staff }: { staff: Staff }): React.JSX.Element {
       {grant && (
         <>
           <div className="flex flex-wrap gap-2">
-            {tabs.map((title, index) => (
-              <button
-                key={title[1]}
-                className={tab === index ? 'primary-button' : 'secondary-button'}
-                aria-pressed={tab === index}
-                onClick={() => open(index)}
-              >
-                {title[zh ? 0 : 1]}
-              </button>
-            ))}
+            {tabs.map((title, index) =>
+              index === 4 && !grant.can_review ? null : (
+                <button
+                  key={title[1]}
+                  className={tab === index ? 'primary-button' : 'secondary-button'}
+                  aria-pressed={tab === index}
+                  onClick={() => open(index)}
+                >
+                  {title[zh ? 0 : 1]}
+                </button>
+              ),
+            )}
           </div>
           {tab === 0 ? (
             <Rules key={grant.assignment} staff={staff} grant={grant} />
@@ -86,11 +93,42 @@ export function ObjectDesk({ staff }: { staff: Staff }): React.JSX.Element {
               grant={grant}
               inspect={(id) => open(3, id)}
             />
-          ) : (
+          ) : tab === 3 ? (
             <Assertions key={grant.assignment} staff={staff} grant={grant} initial={assertion} />
-          )}
+          ) : grant.can_review ? (
+            <Reports
+              desk={{ staff, grant }}
+              selected={feedback}
+              select={(id, domain) => {
+                if (domain) select(domain)
+                focus(id)
+              }}
+              inspect={(id) => open(3, id)}
+            />
+          ) : null}
         </>
       )}
     </div>
+  )
+}
+
+function Reports({
+  desk,
+  selected,
+  select,
+  inspect,
+}: {
+  desk: Desk
+  selected: string
+  select: (key: string, domain?: string) => void
+  inspect: (id: string) => void
+}): React.JSX.Element {
+  const { zh } = desk.staff
+  const { api, work } = useFeedback(desk)
+  return (
+    <section className="space-y-3">
+      <FeedbackResult zh={zh} work={work} open={select} />
+      <FeedbackList key={desk.grant.assignment} {...{ api, work, selected, select, inspect, zh }} />
+    </section>
   )
 }

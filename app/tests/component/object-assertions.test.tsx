@@ -317,3 +317,117 @@ it('运输领域同一代码的关系和属性可区分，按选定原文行预�
   })
   expect(await screen.findByText(new RegExp(log.ops[0]))).toBeVisible()
 })
+
+it('反馈在原分派内处理，查回受理回执后列表失败不再提交', async () => {
+  const key = uuid()
+  const head = {
+    feedback: key,
+    assertion,
+    domain,
+    reported: 2,
+    revision: 1,
+    action: 'report',
+    updated: recorded,
+  }
+  const thread = {
+    ...head,
+    changed: true,
+    at: null,
+    support,
+    current: null,
+    citation: null,
+    digest,
+    history: [
+      { revision: 1, action: 'report', recorded, message: '请核许可', observed: 2, notice: null },
+    ],
+  }
+  const writes: Record<string, unknown>[] = []
+  let lookups = 0
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    if (url === root) return result([grant])
+    if (url === base + '/rules') return result(rules)
+    if (writes[0] && url === root + '/feedback-receipts/' + writes[0].operation) {
+      lookups++
+      return result({
+        feedback: key,
+        domain,
+        revision: 2,
+        action: 'accept',
+        operation: writes[0].operation,
+        recorded,
+      })
+    }
+    if (lookups) return Response.json({ code: 'offline' }, { status: 503 })
+    if (url === base + '/feedback/' + key) {
+      if (init?.method !== 'POST') return result(thread)
+      writes.push(JSON.parse(String(init.body)))
+      throw new Error('offline')
+    }
+    if (url.startsWith(base + '/feedback')) return result({ items: [head], next_cursor: null })
+    return Response.json({}, { status: 404 })
+  })
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ObjectDesk staff={staff} />
+    </QueryClientProvider>,
+  )
+  await click('问题反馈')
+  await click(new RegExp(key.slice(0, 8)))
+  expect(await screen.findByText('请核许可')).toBeVisible()
+  expect(screen.getByText(/原公开关系当前不可用/)).toBeVisible()
+  fireEvent.change(screen.getByLabelText('答复说明'), { target: { value: '已受理' } })
+  fireEvent.click(screen.getByLabelText('已核对答复及接收人范围'))
+  await click('确认受理')
+  await click('按原号查反馈')
+  expect(await screen.findByText(/反馈回执已确认/)).toBeVisible()
+  expect(screen.getByText(new RegExp(String(writes[0].operation)))).toBeVisible()
+  expect(writes).toEqual([
+    {
+      operation: expect.any(String),
+      assignment: grant.assignment,
+      action: 'accept',
+      message: '已受理',
+      disclose: true,
+      digest,
+      expected: 1,
+    },
+  ])
+  expect(lookups).toBe(1)
+})
+
+it('换领域后按本人操作号打开原领域的反馈，重核分派，不把当前领域带入旧单', async () => {
+  const operation = uuid(),
+    feedback = uuid()
+  const areas = [grant, { ...grant, assignment: uuid(), domain: 'harbor' }]
+  const calls: string[] = []
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    if (init?.method === 'POST') throw Error('unexpected write')
+    if (url === root) return result(areas)
+    if (url === base + '/rules') return result(rules)
+    if (url === base + '/feedback') return result({ items: [], next_cursor: null })
+    if (url === root + '/feedback-receipts/' + operation)
+      return result({
+        operation,
+        feedback,
+        domain: 'harbor',
+        revision: 2,
+        recorded,
+        action: 'accept',
+      })
+    calls.push(url)
+    return Response.json({ code: 'unavailable' }, { status: 503 })
+  })
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ObjectDesk staff={staff} />
+    </QueryClientProvider>,
+  )
+  await click('问题反馈')
+  fireEvent.click(screen.getByText('查本人反馈办理回执'))
+  fireEvent.change(screen.getByLabelText('反馈操作号'), { target: { value: operation } })
+  await click('查反馈回执')
+  await click(new RegExp('查看反馈.*' + feedback))
+  await waitFor(() => expect(calls).toEqual([root + '/harbor/feedback/' + feedback]))
+  expect(screen.getByLabelText('对象领域')).toHaveValue('harbor')
+  expect(screen.getByText(new RegExp(operation))).toBeVisible()
+})
