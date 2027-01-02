@@ -1,9 +1,9 @@
 import { z } from 'zod'
 
-const code = z.string().regex(/^[a-z][a-z0-9_]{0,47}$/)
-const date = z.iso.datetime({ offset: true })
-const label = z.string().trim().min(1).max(200)
-const count = z.number().int().nonnegative()
+export const code = z.string().regex(/^[a-z][a-z0-9_]{0,47}$/)
+export const date = z.iso.datetime({ offset: true })
+export const label = z.string().trim().min(1).max(200)
+export const count = z.number().int().nonnegative()
 const source = z.strictObject({ channel: label, kind: code.max(40) })
 export const domain = z.strictObject({
   domain: code,

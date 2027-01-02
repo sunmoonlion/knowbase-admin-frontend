@@ -19,7 +19,7 @@ import { useDecision, type DecisionWork } from '@/lib/api/use-decision'
 export const root = '/api/admin/v1/user-data/objects'
 export type Staff = { actor: string; csrfToken: string; zh: boolean }
 
-const options = {
+export const options = {
   retry: false,
   gcTime: 0,
   refetchOnWindowFocus: 'always',

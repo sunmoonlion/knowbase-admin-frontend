@@ -171,3 +171,84 @@ it('来源预览失败保留输入，不能确认或重投', async () => {
   expect(screen.queryByRole('button', { name: '确认保存草稿' })).toBeNull()
   expect(writes).toBe(1)
 })
+
+const identities = root + '/transport/identities'
+const coverage = { registered: 1, examined: 0, stopped: 0, queued: 1 }
+const source = {
+  edition: crypto.randomUUID(),
+  material: crypto.randomUUID(),
+  version: 2,
+  channel: 'rail',
+  publication: 'service-2026',
+  disclosed: '2026-05-18',
+}
+const offer = {
+  rule: id,
+  revision: 2,
+  coverage: { ...coverage, registered: 0, queued: 0 },
+  items: [],
+  more: false,
+  preview: { editions: [source], more: false, digest: impact.digest },
+}
+
+it.each([200, 403, 503])('身份核对超时保留批号，重开只查回，最新范围状态 %d', async (status) => {
+  let op = '',
+    writes = 0,
+    lookups = 0
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    if (url === root) return Response.json([grant])
+    if (url === path) return Response.json(view)
+    if (url === identities && init?.method === 'POST') {
+      writes++
+      const body = JSON.parse(String(init.body))
+      expect(body).toMatchObject({
+        action: 'scan',
+        assignment: grant.assignment,
+        rule: id,
+        digest: impact.digest,
+      })
+      op = body.operation
+      throw new TypeError('lost reply')
+    }
+    if (url.startsWith(identities + '?')) {
+      if (!lookups) return Response.json(offer)
+      return status === 200
+        ? Response.json({ ...offer, coverage, preview: { ...offer.preview, editions: [] } })
+        : new Response(null, { status })
+    }
+    expect(url).toBe(root + '/identity-receipts/' + op)
+    lookups++
+    return Response.json({
+      domain: 'transport',
+      operation: op,
+      rule: id,
+      recorded: draft.recorded,
+      action: 'scan',
+      coverage,
+      candidate: null,
+      identity: null,
+      revision: null,
+    })
+  })
+  const mounted = open()
+  await click('身份核对')
+  await click('核对既有版本')
+  expect(await screen.findByText(/service-2026/)).toBeVisible()
+  fireEvent.change(screen.getByLabelText('办理理由'), { target: { value: '核对来源登记' } })
+  fireEvent.click(screen.getByLabelText('已核对本批版本及来源'))
+  await click('确认登记')
+  expect(await screen.findByText(/未能确定是否已保存/)).toBeVisible()
+  mounted.unmount()
+  open()
+  await click('身份核对')
+  await click('按原号查回')
+  if (status === 403) {
+    expect(await screen.findByText(/当前岗位、权限/)).toBeVisible()
+    expect(screen.queryByText(op)).toBeNull()
+  } else {
+    if (status === 503) expect(await screen.findByText(/已查到回执/)).toBeVisible()
+    else expect(await screen.findByText(/当前没有待登记版本/)).toBeVisible()
+    expect(await screen.findByText(op)).toBeVisible()
+  }
+  expect([writes, lookups]).toEqual([1, 1])
+})

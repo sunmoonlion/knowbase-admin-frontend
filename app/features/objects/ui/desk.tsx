@@ -4,10 +4,12 @@ import { useState } from 'react'
 import { denied } from '@/lib/api/use-decision'
 import { useDomains, type Staff } from '../api/rules'
 import { Rules } from './rules'
+import { Identities } from './identities'
 
 export function ObjectDesk({ staff }: { staff: Staff }): React.JSX.Element {
   const { zh } = staff
   const [key, select] = useState('')
+  const [identities, showIdentities] = useState(false)
   const grants = useDomains(staff.actor)
   if (denied(grants.error))
     return (
@@ -41,7 +43,31 @@ export function ObjectDesk({ staff }: { staff: Staff }): React.JSX.Element {
           ))}
         </select>
       </label>
-      {grant && <Rules key={grant.assignment} staff={staff} grant={grant} />}
+      {grant && (
+        <>
+          <div className="flex flex-wrap gap-2">
+            <button
+              className={identities ? 'secondary-button' : 'primary-button'}
+              aria-pressed={!identities}
+              onClick={() => showIdentities(false)}
+            >
+              {zh ? '类型与规则' : 'Types and rules'}
+            </button>
+            <button
+              className={identities ? 'primary-button' : 'secondary-button'}
+              aria-pressed={identities}
+              onClick={() => showIdentities(true)}
+            >
+              {zh ? '身份核对' : 'Identity review'}
+            </button>
+          </div>
+          {identities ? (
+            <Identities key={grant.assignment} staff={staff} grant={grant} />
+          ) : (
+            <Rules key={grant.assignment} staff={staff} grant={grant} />
+          )}
+        </>
+      )}
     </div>
   )
 }
