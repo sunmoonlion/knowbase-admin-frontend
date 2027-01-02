@@ -1,11 +1,8 @@
 import { z } from 'zod'
-import { code, count, date, label } from './object-rules'
+import { code, date, label, count, id, digest, edition, interval } from './object-view'
 
-const id = z.uuid()
 const ref = id.nullable()
-const digest = z.string().regex(/^[0-9a-f]{64}$/)
-const edition = z.strictObject({ edition: id, version: count.positive() })
-const sample = edition.extend({
+export const sample = edition.extend({
   material: id,
   channel: label,
   publication: label.nullable(),
@@ -43,15 +40,7 @@ export const board = z.strictObject({
   items: candidate.array(),
   more: z.boolean(),
 })
-export const precision = z.enum(['year', 'month', 'day', 'instant'])
-export const endings = z.enum(['known', 'ongoing', 'unknown'])
-const term = z.strictObject({
-  label,
-  since: date,
-  until: date.nullable(),
-  precision,
-  ending: endings,
-})
+const term = interval.extend({ label })
 export const proposal = term
   .extend({ basis: ref })
   .refine(

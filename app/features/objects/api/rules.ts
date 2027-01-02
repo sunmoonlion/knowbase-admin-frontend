@@ -44,10 +44,10 @@ export async function preview(staff: Staff, key: string, body: Change): Promise<
 }
 
 type Result = { query: UseQueryResult<Desk>; work: DecisionWork<Command, Receipt> }
-export function useRules(staff: Staff, grant: Mandate): Result {
+export function useRuleDesk(staff: Staff, grant: Mandate): UseQueryResult<Desk> {
   const key = grant.domain
   const path = root + '/' + key + '/rules'
-  const query = useQuery({
+  return useQuery({
     ...options,
     queryKey: ['objects', staff.actor, key, grant.assignment],
     queryFn: async () => {
@@ -65,6 +65,12 @@ export function useRules(staff: Staff, grant: Mandate): Result {
       return view
     },
   })
+}
+
+export function useRules(staff: Staff, grant: Mandate): Result {
+  const key = grant.domain
+  const path = root + '/' + key + '/rules'
+  const query = useRuleDesk(staff, grant)
   const work = useDecision<Command, Receipt>({
     storage: 'objects.rules.' + staff.actor + '.' + key,
     schema: receipt,

@@ -252,3 +252,22 @@ it.each([200, 403, 503])('身份核对超时保留批号，重开只查回，最
   }
   expect([writes, lookups]).toEqual([1, 1])
 })
+
+it('对象治理分开空名录和待核关系，撤岗后不再显示来源', async () => {
+  let lost = false
+  vi.stubGlobal('fetch', async (url: string) => {
+    if (url === root) return Response.json([grant])
+    if (url === path) return Response.json(view)
+    if (lost) return Response.json({ code: 'forbidden' }, { status: 403 })
+    if (url.startsWith(root + '/transport/records'))
+      return Response.json({ items: [], next_cursor: null })
+    return Response.json({ code: 'unexpected' }, { status: 404 })
+  })
+  open()
+  await click('对象名录')
+  expect(await screen.findByText('没有匹配的对象。')).toBeVisible()
+  lost = true
+  await click('关系与属性审核')
+  expect(await screen.findByText('当前分派或证据已不可用。')).toBeVisible()
+  expect(screen.queryByText('提出关系或属性')).not.toBeInTheDocument()
+})

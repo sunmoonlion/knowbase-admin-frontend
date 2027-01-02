@@ -1,9 +1,6 @@
 import { z } from 'zod'
 
-export const code = z.string().regex(/^[a-z][a-z0-9_]{0,47}$/)
-export const date = z.iso.datetime({ offset: true })
-export const label = z.string().trim().min(1).max(200)
-export const count = z.number().int().nonnegative()
+import { code, date, label, count, digest } from './object-view'
 const source = z.strictObject({ channel: label, kind: code.max(40) })
 export const domain = z.strictObject({
   domain: code,
@@ -37,7 +34,7 @@ export const impact = z.strictObject({
   conflicting: count,
   undated: count,
   affected: count,
-  digest: z.string().regex(/^[a-f0-9]{64}$/),
+  digest,
 })
 export const receipt = z.strictObject({
   domain: code,

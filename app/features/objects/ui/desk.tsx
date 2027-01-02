@@ -5,11 +5,23 @@ import { denied } from '@/lib/api/use-decision'
 import { useDomains, type Staff } from '../api/rules'
 import { Rules } from './rules'
 import { Identities } from './identities'
+import { Registry, Assertions } from './assertions'
+const tabs = [
+  ['类型与规则', 'Types and rules'],
+  ['身份核对', 'Identity review'],
+  ['对象名录', 'Objects'],
+  ['关系与属性审核', 'Review relations and attributes'],
+]
 
 export function ObjectDesk({ staff }: { staff: Staff }): React.JSX.Element {
   const { zh } = staff
   const [key, select] = useState('')
-  const [identities, showIdentities] = useState(false)
+  const [tab, setTab] = useState(0)
+  const [assertion, inspect] = useState('')
+  function open(tab: number, id = ''): void {
+    inspect(id)
+    setTab(tab)
+  }
   const grants = useDomains(staff.actor)
   if (denied(grants.error))
     return (
@@ -30,7 +42,13 @@ export function ObjectDesk({ staff }: { staff: Staff }): React.JSX.Element {
     <div className="min-w-0 space-y-4">
       <label className="schema-field max-w-sm">
         {zh ? '对象领域' : 'Object domain'}
-        <select value={grant?.domain ?? ''} onChange={(e) => select(e.target.value)}>
+        <select
+          value={grant?.domain ?? ''}
+          onChange={(e) => {
+            select(e.target.value)
+            open(0)
+          }}
+        >
           {!grant && (
             <option value="" disabled>
               {zh ? '请重新选择分派' : 'Select an assignment'}
@@ -46,25 +64,30 @@ export function ObjectDesk({ staff }: { staff: Staff }): React.JSX.Element {
       {grant && (
         <>
           <div className="flex flex-wrap gap-2">
-            <button
-              className={identities ? 'secondary-button' : 'primary-button'}
-              aria-pressed={!identities}
-              onClick={() => showIdentities(false)}
-            >
-              {zh ? '类型与规则' : 'Types and rules'}
-            </button>
-            <button
-              className={identities ? 'primary-button' : 'secondary-button'}
-              aria-pressed={identities}
-              onClick={() => showIdentities(true)}
-            >
-              {zh ? '身份核对' : 'Identity review'}
-            </button>
+            {tabs.map((title, index) => (
+              <button
+                key={title[1]}
+                className={tab === index ? 'primary-button' : 'secondary-button'}
+                aria-pressed={tab === index}
+                onClick={() => open(index)}
+              >
+                {title[zh ? 0 : 1]}
+              </button>
+            ))}
           </div>
-          {identities ? (
-            <Identities key={grant.assignment} staff={staff} grant={grant} />
-          ) : (
+          {tab === 0 ? (
             <Rules key={grant.assignment} staff={staff} grant={grant} />
+          ) : tab === 1 ? (
+            <Identities key={grant.assignment} staff={staff} grant={grant} />
+          ) : tab === 2 ? (
+            <Registry
+              key={grant.assignment}
+              staff={staff}
+              grant={grant}
+              inspect={(id) => open(3, id)}
+            />
+          ) : (
+            <Assertions key={grant.assignment} staff={staff} grant={grant} initial={assertion} />
           )}
         </>
       )}

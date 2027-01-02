@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from 'react'
+import { endings, precision } from '@/contracts/object-view'
 import {
-  endings,
-  precision,
   proposal,
   verdict,
   type Case,
@@ -78,8 +77,6 @@ function Period({ zh, v }: { zh: boolean; v: Term }): React.JSX.Element {
   )
 }
 function Claim({ v, zh }: { v: Case; zh: boolean }): React.JSX.Element {
-  const n = zh ? 0 : 1
-  const [end, change] = useState<Term['ending']>('unknown')
   return (
     <>
       <label className="schema-field">
@@ -100,11 +97,35 @@ function Claim({ v, zh }: { v: Case; zh: boolean }): React.JSX.Element {
         {zh ? '证据所载名称' : 'Name in evidence'}
         <input name="label" maxLength={200} required />
       </label>
+      <PeriodFields zh={zh} zone={v.zone} />
+    </>
+  )
+}
+
+export function periodInput(data: FormData): {
+  precision: FormDataEntryValue | null
+  ending: FormDataEntryValue | null
+  since: string
+  until: string | null
+} {
+  return {
+    precision: data.get('precision'),
+    ending: data.get('ending'),
+    since: String(data.get('since')).trim(),
+    until: String(data.get('until') ?? '').trim() || null,
+  }
+}
+
+export function PeriodFields({ zh, zone }: { zh: boolean; zone: string }): React.JSX.Element {
+  const n = zh ? 0 : 1
+  const [end, change] = useState<Term['ending']>('unknown')
+  return (
+    <>
       <p className="text-sm">
         {zh
           ? '按原文精度填写。年、月、日从当地期初零时起算，结束时点不包含在内。'
           : 'Use the source precision. Calendar terms start at local midnight and exclude the end.'}{' '}
-        {v.zone}
+        {zone}
       </p>
       <div className="grid gap-3 md:grid-cols-2">
         <label className="schema-field">
@@ -119,7 +140,7 @@ function Claim({ v, zh }: { v: Case; zh: boolean }): React.JSX.Element {
         </label>
         <label className="schema-field">
           {zh ? '结束条件' : 'End condition'}
-          <select value={end} onChange={(e) => change(endings.parse(e.target.value))}>
+          <select name="ending" value={end} onChange={(e) => change(endings.parse(e.target.value))}>
             {endings.options.map((u) => (
               <option value={u} key={u}>
                 {ends[u][n]}
@@ -138,7 +159,6 @@ function Claim({ v, zh }: { v: Case; zh: boolean }): React.JSX.Element {
           </label>
         )}
       </div>
-      <input type="hidden" name="ending" value={end} />
     </>
   )
 }
@@ -196,10 +216,7 @@ function Decide({ zh, grant, value: v, send }: Deciding): React.JSX.Element {
     if (action === 'submit') {
       const value = proposal.safeParse({
         label: data.get('label'),
-        precision: data.get('precision'),
-        ending: data.get('ending'),
-        since: String(data.get('since')).trim(),
-        until: String(data.get('until') ?? '').trim() || null,
+        ...periodInput(data),
         basis: data.get('basis') === 'new' ? null : data.get('basis'),
       })
       error(!value.success)
