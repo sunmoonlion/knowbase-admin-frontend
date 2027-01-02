@@ -2,7 +2,7 @@ import { publications, progress, type Summary, type Calculation } from '@/contra
 import { denied, useStandard, useStandardWork, type Session } from '../api/standards'
 import { BatchControl, ControlResult } from './batch-control'
 import { Description } from './mapping-form'
-import { Operation, problems } from './operation'
+import { Operation, problems } from '@/components/admin/operation'
 
 const states = {
   pending: ['未派', 'Unsent'],

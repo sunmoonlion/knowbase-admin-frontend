@@ -1,8 +1,8 @@
-import { rolesForPage } from '@/lib/staff-access'
+import { canPerform, rolesForPage } from '@/lib/staff-access'
 import type { Metadata } from 'next'
 import { getTranslations } from 'next-intl/server'
 
-import { RecordBrowser } from '@/features/user-data'
+import { RecordBrowser, Verification } from '@/features/user-data'
 import { requireAnyRole } from '@/lib/server/auth-session'
 
 export const dynamic = 'force-dynamic'
@@ -13,17 +13,26 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t('title'), robots: { index: false, follow: false } }
 }
 
-export default async function Page({ params }: { params: Promise<{ locale: string }> }) {
+export default async function Page({
+  params,
+}: {
+  params: Promise<{ locale: string }>
+}): Promise<React.JSX.Element> {
   const { locale } = await params
   const session = await requireAnyRole(locale, rolesForPage('user-data-records'))
+  const { roles, actor_id: actor } = session.user
+  const csrfToken = session.csrf_token
   const t = await getTranslations('userData.records')
   return (
     <div>
       <div className="admin-page-heading">
         <h1 className="text-2xl font-semibold">{t('title')}</h1>
-        <p className="text-muted-foreground">{t('lead')}</p>
+        {canPerform(roles, 'find_records') && <p className="text-muted-foreground">{t('lead')}</p>}
       </div>
-      <RecordBrowser actor={session.user.actor_id} csrf={session.csrf_token} />
+      {canPerform(roles, 'verification_keys') && (
+        <Verification key={actor} staff={{ actor, csrfToken, zh: locale === 'zh-CN' }} />
+      )}
+      {canPerform(roles, 'find_records') && <RecordBrowser actor={actor} csrf={csrfToken} />}
     </div>
   )
 }

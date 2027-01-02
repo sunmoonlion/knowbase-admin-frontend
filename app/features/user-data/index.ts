@@ -1,3 +1,4 @@
+export { Verification } from './ui/verification'
 export { RecordBrowser } from './ui/record-browser'
 export { AccessPanel } from './ui/access-panel'
 export { WorkPanel } from './ui/meaning-work'

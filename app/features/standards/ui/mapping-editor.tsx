@@ -7,7 +7,7 @@ import { denied, type Session, useStandardWork, useStandard } from '../api/stand
 import { Description, MappingForm } from './mapping-form'
 import { TrialResults } from './trial-form'
 
-import { Operation, problems } from './operation'
+import { Operation, problems } from '@/components/admin/operation'
 export function MappingEditor({ session, data }: { session: Session; data: Comparison }) {
   const { zh, actor } = session
   const row = data.field.raw.id

@@ -1,4 +1,6 @@
-import type { Work } from '../api/standards'
+import type { useDecision } from '@/lib/api/use-decision'
+
+type Work = Pick<ReturnType<typeof useDecision>, 'issue' | 'busy' | 'outstanding' | 'lookup'>
 export const problems = {
   unknown: [
     '未能确定是否已保存，只能按原号查回。',
@@ -26,11 +28,21 @@ export const problems = {
   ],
   latest: ['已查到回执，暂时无法取得最新修订。', 'Receipt confirmed. Latest revision unavailable.'],
 }
-export function Operation({ work, zh }: { work: Work; zh: boolean }) {
+export function Operation({
+  work,
+  zh,
+  revision = false,
+  messages = problems,
+}: {
+  work: Work
+  zh: boolean
+  revision?: boolean
+  messages?: typeof problems
+}): React.JSX.Element {
   const { issue, outstanding, busy } = work
   return (
     <>
-      {issue && <p role="alert">{problems[issue][zh ? 0 : 1]}</p>}
+      {issue && <p role="alert">{messages[issue][zh ? 0 : 1]}</p>}
       {!outstanding && (
         <details>
           <summary>{zh ? '查本人历史回执' : 'Find my earlier receipt'}</summary>
@@ -38,15 +50,21 @@ export function Operation({ work, zh }: { work: Work; zh: boolean }) {
             className="reference-actions mt-3"
             onSubmit={(event) => {
               event.preventDefault()
-              void work.lookup(
-                String(new FormData(event.currentTarget).get('operation') ?? '').trim(),
-              )
+              const data = new FormData(event.currentTarget)
+              const id = String(data.get('operation') ?? '').trim()
+              void work.lookup(revision ? id + '@' + data.get('expected') : id)
             }}
           >
             <label className="schema-field min-w-0">
               {zh ? '原操作号' : 'Original operation ID'}
               <input name="operation" required maxLength={36} autoComplete="off" />
             </label>
+            {revision && (
+              <label className="schema-field min-w-0">
+                {zh ? '提交时的修订' : 'Revision at submission'}
+                <input name="expected" type="number" required min="0" step="1" />
+              </label>
+            )}
             <button className="secondary-button" disabled={busy}>
               {zh ? '查本人回执' : 'View receipt'}
             </button>
@@ -56,7 +74,13 @@ export function Operation({ work, zh }: { work: Work; zh: boolean }) {
       {outstanding && (
         <section className="space-y-2">
           <p>
-            {zh ? '待核操作号' : 'Pending operation'} · <code>{outstanding}</code>
+            {zh ? '待核操作号' : 'Pending operation'} · <code>{outstanding.split('@')[0]}</code>
+            {revision && (
+              <span>
+                {' '}
+                · {zh ? '提交时的修订' : 'Revision at submission'} {outstanding.split('@')[1]}
+              </span>
+            )}
           </p>
           <button
             className="primary-button"
