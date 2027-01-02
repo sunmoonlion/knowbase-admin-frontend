@@ -357,6 +357,7 @@ function correctedCandidate() {
       },
     ],
     impact: {
+      kind: 'correct',
       current,
       links: [
         {
@@ -440,4 +441,92 @@ it('更正前核对原认定、受影响关系和期间，丢失回包后只读�
   expect(await screen.findByText(/已查到回执/)).toBeVisible()
   expect(await screen.findByText(posted[0].operation)).toBeVisible()
   expect([posted.length, reads]).toEqual([1, 1])
+})
+
+it('换码先核对原对象，失权不准提交，重新核对后只用选定认定和最新摘要', async () => {
+  const { row, item } = correctedCandidate()
+  const { current } = item.impact
+  const { identity, label, identifier, namespace } = current
+  const candidate = {
+    ...row,
+    edition: crypto.randomUUID(),
+    status: 'pending',
+    revision: 0,
+    identifier: 'R-29',
+  }
+  const detail = {
+    ...item,
+    ...candidate,
+    matched: null,
+    references: [],
+    history: [],
+    source: { ...item.source, edition: candidate.edition },
+    impact: undefined,
+  }
+  const selection = {
+    ...detail,
+    digest: 'b'.repeat(64),
+    impact: { ...item.impact, kind: 'attach' },
+  }
+  const posted: Record<string, unknown>[] = []
+  let checks = 0
+  const url = identities + '/' + candidate.candidate
+  vi.stubGlobal('fetch', async (pathName: string, init?: RequestInit) => {
+    if (pathName === root) return Response.json([grant])
+    if (pathName === path) return Response.json(view)
+    if (pathName === identities && init?.method === 'POST') {
+      posted.push(JSON.parse(String(init.body)))
+      return new Response(null, { status: 409 })
+    }
+    if (pathName.startsWith(identities + '?'))
+      return Response.json({ ...offer, items: [candidate] })
+    if (pathName === url) return Response.json(detail)
+    if (pathName === root + '/transport/records?entity=operator')
+      return Response.json({
+        items: [
+          {
+            identity,
+            label,
+            identifier,
+            namespace,
+            entity: row.entity,
+            updated: draft.recorded,
+            revision: item.digest,
+            relations: 1,
+          },
+        ],
+        next_cursor: null,
+      })
+    if (pathName === url + '?identity=' + identity)
+      return ++checks === 1 ? new Response(null, { status: 403 }) : Response.json(selection)
+    return new Response(null, { status: 404 })
+  })
+  open()
+  await click('身份核对')
+  await click('比对证据')
+  await click('提交复核')
+  const edit = (field: HTMLElement, value: string) => fireEvent.change(field, { target: { value } })
+  edit(screen.getByRole('combobox', { name: '拟关联对象' }), 'existing')
+  edit(await screen.findByRole('combobox', { name: '已有对象' }), identity)
+  edit(screen.getByLabelText('证据所载名称'), '东站')
+  edit(screen.getByLabelText('开始时间（含时区）'), '2026-07-01T00:00:00+08:00')
+  await click('预览关联')
+  expect(await screen.findByText(/无法读取当前范围/)).toBeVisible()
+  expect(screen.queryByRole('button', { name: '确认提交复核' })).toBeNull()
+  expect(posted).toHaveLength(0)
+  await click('重新查询')
+  expect(await screen.findByText(current.operation)).toBeVisible()
+  expect(screen.getByText(/运营线路/)).toBeVisible()
+  edit(screen.getByLabelText('办理理由'), '按车站更名通告核准')
+  fireEvent.click(screen.getByLabelText('已核对本项依据、有效期和影响'))
+  await click('确认提交复核')
+  expect(posted).toHaveLength(1)
+  expect(posted[0]).toMatchObject({
+    expected: 0,
+    action: 'submit',
+    impact: item.impact.digest,
+    digest: selection.digest,
+    claim: { label: '东站', basis: current.operation },
+  })
+  expect(posted[0]).not.toHaveProperty('identity')
 })

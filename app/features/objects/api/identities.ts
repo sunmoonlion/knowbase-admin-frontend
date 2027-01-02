@@ -9,11 +9,30 @@ import {
   type Result,
   type Status,
 } from '@/contracts/object-identities'
+import { suffix } from '@/lib/object-queries'
+import type { Desk } from './assertions'
 import { readJson } from '@/lib/api/read-json'
 import { useDecision } from '@/lib/api/use-decision'
 import { options, root, type Staff } from './rules'
 
 export type Filters = { q: string; status: Status | ''; page: number }
+export function useComparison({ staff, grant }: Desk, selected: string, identity?: string) {
+  const path = root + '/' + grant.domain + '/identities/' + selected
+  return useQuery({
+    ...options,
+    enabled: !!selected,
+    queryKey: ['identities', staff.actor, grant.domain, grant.assignment, selected, identity],
+    queryFn: async () => {
+      const item = await readJson(comparison, path + suffix({ identity }))
+      if (
+        item.candidate !== selected ||
+        (identity && (item.impact?.kind !== 'attach' || item.impact.current.identity !== identity))
+      )
+        throw new Error('Changed identity case')
+      return item
+    },
+  })
+}
 export function useIdentities(staff: Staff, grant: Mandate, filters: Filters, selected: string) {
   const path = root + '/' + grant.domain + '/identities'
   const scope = ['identities', staff.actor, grant.domain, grant.assignment]
@@ -24,16 +43,7 @@ export function useIdentities(staff: Staff, grant: Mandate, filters: Filters, se
     queryKey: [...scope, filters],
     queryFn: () => readJson(board, path + '?' + params.toString()),
   })
-  const detail = useQuery({
-    ...options,
-    enabled: !!selected,
-    queryKey: [...scope, selected],
-    queryFn: async () => {
-      const item = await readJson(comparison, path + '/' + selected)
-      if (item.candidate !== selected) throw new Error('Changed identity case')
-      return item
-    },
-  })
+  const detail = useComparison({ staff, grant }, selected)
   async function refresh(): Promise<Error | null> {
     const result = await list.refetch()
     if (result.error || !selected) return result.error

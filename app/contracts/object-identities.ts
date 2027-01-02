@@ -72,6 +72,7 @@ const affected = interval.extend({
   state: states,
 })
 const impact = z.strictObject({
+  kind: z.enum(['correct', 'attach']),
   current: authority,
   names: authority.array(),
   links: affected.array(),
@@ -116,16 +117,19 @@ export const comparison = candidate
     (v) =>
       v.edition === v.source.edition &&
       v.version === v.source.version &&
-      (v.status !== 'approved' || !!v.impact) &&
+      (v.status !== 'approved' || v.impact?.kind === 'correct') &&
       (!v.impact ||
-        (v.impact.current.edition === v.edition &&
-          v.impact.current.namespace === v.namespace &&
-          v.impact.current.identifier === v.identifier &&
-          v.references.some(
-            (a) =>
-              a.operation === v.impact?.current.operation &&
-              a.identity === v.impact.current.identity,
-          ) &&
+        ((v.impact.kind === 'attach'
+          ? ['pending', 'returned', 'linked', 'submitted'].includes(v.status) &&
+            (v.status !== 'submitted' || v.history[0]?.claim?.basis === v.impact.current.operation)
+          : v.impact.current.edition === v.edition &&
+            v.impact.current.namespace === v.namespace &&
+            v.impact.current.identifier === v.identifier &&
+            v.references.some(
+              (a) =>
+                a.operation === v.impact?.current.operation &&
+                a.identity === v.impact.current.identity,
+            )) &&
           v.impact.names.every((a) => a.identity === v.impact?.current.identity) &&
           v.impact.links.every(
             (l) =>

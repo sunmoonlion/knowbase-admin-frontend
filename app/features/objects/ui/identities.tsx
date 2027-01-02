@@ -202,7 +202,7 @@ export function Identities({ staff, grant }: { staff: Staff; grant: Mandate }): 
           {selected && detail.data ? (
             <IdentityComparison
               key={selected}
-              zh={zh}
+              staff={staff}
               grant={grant}
               value={detail.data}
               send={(v) => void work.send(v)}
