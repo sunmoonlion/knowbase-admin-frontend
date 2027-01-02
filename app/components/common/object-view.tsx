@@ -8,7 +8,13 @@ import { graphOptions, suffix, type Link, type GraphAPI } from '@/lib/object-que
 import { button, dateAt, input, PeriodText, Title, describe } from './object-evidence'
 
 export type Selection = { item: Link; at: string }
-type Props = { area: Area; api: GraphAPI; zh: boolean; detail: (props: Selection) => ReactNode }
+type Props = {
+  related?: (id: string, at: string) => ReactNode
+  area: Area
+  api: GraphAPI
+  zh: boolean
+  detail: (props: Selection) => ReactNode
+}
 type Mode = 'list' | 'relations' | 'timeline'
 type Frame = {
   id: string
@@ -224,6 +230,7 @@ function Inspector({
   zh,
   api,
   detail,
+  related,
   at,
   frame,
   open,
@@ -233,6 +240,7 @@ function Inspector({
   zh: boolean
   api: GraphAPI
   detail: Props['detail']
+  related: Props['related']
   at: string
   frame: Frame
   open: (id: string) => void
@@ -367,14 +375,17 @@ function Inspector({
             {detail({ item, at })}
           </>
         ) : (
-          <Names zh={zh} item={value} />
+          <>
+            <Names zh={zh} item={value} />
+            {related?.(id, at)}
+          </>
         )}
       </aside>
     </>
   )
 }
 
-export function ObjectBrowser({ zh, area, api, detail }: Props): React.JSX.Element {
+export function ObjectBrowser({ zh, area, api, detail, related }: Props): React.JSX.Element {
   const [q, setQ] = useState('')
   const [keyword, type] = useState('')
   const [time, setTime] = useState('')
@@ -515,7 +526,7 @@ export function ObjectBrowser({ zh, area, api, detail }: Props): React.JSX.Eleme
         {frame && !blocked && (
           <Inspector
             key={frame.id}
-            {...{ zh, api, frame, at, detail, change, open }}
+            {...{ zh, api, frame, at, detail, related, change, open }}
             back={() => setTrail(trail.slice(0, -1))}
           />
         )}
