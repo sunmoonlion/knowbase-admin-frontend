@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { filing } from '@/contracts/contribution-review'
 import base from '@/lib/staff-policy.json'
 import feed from '@/lib/supply-policy.json'
 
@@ -37,7 +38,9 @@ const item = z
       'access',
       'evidence',
       'disposal',
+      'contribution',
     ]),
+    filing: filing.nullish(),
     action: z.enum(['claim', 'assign', 'detail']),
   })
   .strict()
@@ -137,19 +140,23 @@ function compareTime(a: string | null, b: string | null) {
   const micros = (v: string) => Number((v.match(/\.(\d+)/)?.[1] ?? '').padEnd(6, '0').slice(3, 6))
   return Date.parse(a) - Date.parse(b) || micros(a) - micros(b)
 }
-export function merge(pages: Status, positions: Positions, size: number) {
+export function merge(
+  pages: Status,
+  positions: Positions,
+  size: number,
+): { visible: Row[]; after: Positions; more: boolean } {
   const rows = areas.flatMap((area) => (pages[area]?.items ?? []).map((r) => ({ ...r, area })))
   rows.sort(
     (a, b) =>
       a.rank - b.rank ||
       compareTime(a.due_at, b.due_at) ||
       compareTime(a.received_at, b.received_at) ||
-      a.id.localeCompare(b.id) ||
+      (a.filing?.application ?? a.id).localeCompare(b.filing?.application ?? b.id) ||
       a.area.localeCompare(b.area),
   )
   const visible = rows.slice(0, size)
   const after = { ...positions }
-  for (const { area, id, due_at, received_at, rank } of visible)
-    after[area] = { id, due_at, received_at, rank }
+  for (const { area, id, due_at, received_at, rank, filing } of visible)
+    after[area] = { id: filing?.application ?? id, due_at, received_at, rank }
   return { visible, after, more: rows.length > size || areas.some((a) => pages[a]?.more) }
 }

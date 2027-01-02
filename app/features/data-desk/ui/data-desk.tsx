@@ -6,6 +6,8 @@ import { LogoutButton } from '@/components/auth/logout-button'
 import { filterNavigationByRoles } from '@/lib/navigation'
 import { ReadingIndexes } from './reading-indexes'
 import { ReadingDecision } from './reading-decision'
+import { ContributionPanel } from './contribution-review'
+import { FilingCard } from './contribution-history'
 import { DisposalPanel } from './disposal'
 import { AccessDecision, InterventionEntry } from '@/components/admin/access-decision'
 import { Evidence, EvidenceEntry, EvidenceLookup } from '@/components/admin/private-evidence'
@@ -48,7 +50,13 @@ const btn =
 const primary =
   'inline-flex min-h-9 items-center justify-center rounded-md bg-primary px-4 text-sm text-primary-foreground disabled:opacity-50'
 
-export function DataDesk({ locale, initial }: { locale: string; initial: Identity }) {
+export function DataDesk({
+  locale,
+  initial,
+}: {
+  locale: string
+  initial: Identity
+}): React.JSX.Element {
   const desk = useDesk(initial)
   const [open, setOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
@@ -62,10 +70,11 @@ export function DataDesk({ locale, initial }: { locale: string; initial: Identit
     value
       ? new Date(value).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' })
       : t('未设期限', 'No deadline')
-  const title = (row: Row) =>
+  const title = (row: Row): string =>
     zh
       ? row.label
       : {
+          contribution: 'Review a public contribution',
           disposal: 'Review a material decision',
           evidence: 'Review private evidence',
           access: 'Review permissions and access',
@@ -136,6 +145,7 @@ export function DataDesk({ locale, initial }: { locale: string; initial: Identit
   const duty = desk.session.governance?.current
   const disposal = duty && policy.governance.actions.disposal_workspace.includes(duty)
   const intake = duty === 'knowbase.intake'
+  const contributions = duty === 'knowbase.contribution'
   const review =
     intake && desk.user && detail?.row.area === 'governance' && detail.row.action === 'detail'
       ? {
@@ -154,6 +164,7 @@ export function DataDesk({ locale, initial }: { locale: string; initial: Identit
       quality: QualityPanel,
       evidence: null,
       disposal: null,
+      contribution: null,
       access: null,
       job: null,
       return: null,
@@ -299,6 +310,9 @@ export function DataDesk({ locale, initial }: { locale: string; initial: Identit
               )}
             </p>
           )}
+          {!detail && contributions && (
+            <ContributionPanel user={desk.user} key={desk.user.actor + duty} />
+          )}
           {!detail && disposal && (
             <DisposalPanel key={desk.user.actor + duty} user={desk.user} duty={duty} />
           )}
@@ -402,6 +416,7 @@ export function DataDesk({ locale, initial }: { locale: string; initial: Identit
                     >
                       <div className="min-w-0">
                         <h2 className="font-semibold">{title(row)}</h2>
+                        {row.filing && <FilingCard row={row} />}
                         <p className="text-muted-foreground mt-1 text-xs break-all">
                           {label(row.area)} · {row.id}
                         </p>
@@ -486,6 +501,16 @@ export function DataDesk({ locale, initial }: { locale: string; initial: Identit
                 {label(detail.row.area)} · {detail.row.id} · {t('修订', 'Revision')}{' '}
                 {detail.row.revision} · {time(detail.row.due_at)}
               </p>
+              {contributions &&
+                detail.row.area === 'governance' &&
+                detail.row.kind === 'contribution' &&
+                detail.row.action === 'detail' && (
+                  <ContributionPanel
+                    key={desk.user.actor + detail.row.id + detail.row.revision}
+                    user={desk.user}
+                    target={detail.row}
+                  />
+                )}
               {review && ReviewPanel && (
                 <ReviewPanel
                   key={[review.actor, review.id, review.revision].join('/')}

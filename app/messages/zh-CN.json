@@ -1024,6 +1024,8 @@
       "method": "方法引用",
       "trial": "试跑证据",
       "unconfirmed": "有待核回执",
+      "contribution": "已批准的公开依据",
+      "contribution_review": "贡献正在审核",
       "processing_permission": "本版加工许可"
     },
     "version": "第 {version} 版",
@@ -1031,6 +1033,115 @@
       "erase": "清除原件及派生内容",
       "release": "仅解除本人关系，独立权利继续有效",
       "review": "暂停清除，交经办人核对"
+    }
+  },
+  "contributionCopy": {
+    "copy": "读者可见副本",
+    "by": "署名　{name}",
+    "file": "附件 · {media} · {bytes} 字节",
+    "from": "出处　{source}",
+    "action": {
+      "approve": "已通过",
+      "return": "退回补正",
+      "reject": "未通过"
+    },
+    "field": {
+      "title": "标题",
+      "body": "正文",
+      "source": "出处",
+      "permission": "公开许可",
+      "signature": "署名",
+      "attachment": "附件",
+      "version": "资料版本"
+    },
+    "change": "请补正",
+    "allowed": "可补材料",
+    "review": "审核信息，仅本人和经办人可见",
+    "permission": {
+      "unknown": "尚未确认公开许可",
+      "creator": "本人创作且有权公开",
+      "license": "已获许可公开所选内容"
+    },
+    "anonymous": "不署名",
+    "noFile": "不带附件",
+    "edition": "原稿第 {version} 版",
+    "fingerprint": "披露摘要 · SHA-256",
+    "reviewed": "资料第 {version} 版 · 送审修订 {revision}",
+    "current": "读者可见副本 · 第 {version} 版",
+    "previous": "上次送审副本 · 第 {version} 版",
+    "missing": {
+      "permission": "请确认有权免费公开。",
+      "evidence": "请填写权利说明或许可凭据。",
+      "body": "请填写可公开正文，或附上获准公开的附件。",
+      "source": "请填写读者可见的原始出处。",
+      "unavailable": "本版已不可用，请核对当前持有和许可。",
+      "changed": "许可已变，请重新核对资料版本并保存草稿。"
+    }
+  },
+  "contributionReview": {
+    "title": "公开贡献",
+    "receipt": "审核回执",
+    "application": "申请号 {id}",
+    "operation": "操作号 {id}",
+    "submission": "送审修订 {revision}",
+    "version": "第 {version} 版",
+    "received": "受理于 {date}",
+    "assigned": "已分派给我",
+    "available": "待分派",
+    "pending": "待审核",
+    "anonymous": "未署名",
+    "words": "仅正文",
+    "number": "审核操作号",
+    "pendingId": "结果待查，请仅按原操作号 {id} 核对。",
+    "lookup": "查回审核决定",
+    "state": {
+      "correction": "待补正",
+      "approved": "已通过",
+      "rejected": "未通过",
+      "withdrawn": "已撤回"
+    },
+    "handled": "本人经办的申请",
+    "failed": "暂时无法核对当前分派或资料版本。",
+    "refresh": "重新核对",
+    "loading": "正在核对…",
+    "empty": "当前范围没有记录。",
+    "stopped": "依据已停用，目录更新中 · {event}",
+    "waiting": "待目录回执 · {event}",
+    "next": "下一页",
+    "first": "首页",
+    "attachment": "保存送审附件供核对",
+    "noFile": "暂时无法取得附件，请重新核对本案。",
+    "read": "附件读取回执 {id}",
+    "decision": "审核决定",
+    "choice": {
+      "return": "退回补正",
+      "approve": "通过",
+      "reject": "不通过"
+    },
+    "duplicates": "本版本另有 {count} 份已批准的贡献，请核对是否重复。",
+    "correct": "待补正字段",
+    "allowed": "允许补交的材料",
+    "reason": "申请人可见的理由",
+    "check": "核对审核决定",
+    "needs": "请填写理由。退回补正时须选择待补字段并写明可补材料。",
+    "confirm": {
+      "return": "确认退回补正",
+      "approve": "确认通过",
+      "reject": "确认不通过"
+    },
+    "back": "修改决定",
+    "expected": {
+      "return": "申请人可以沿原申请补正，重新送审新修订。",
+      "approve": "只批准本次送审副本。目录回执另行核对。",
+      "reject": "本次审核结束，不产生公开依据。"
+    },
+    "error": {
+      "changed": "送审内容或许可已变，请回待办重开。",
+      "denied": "当前岗位已无权查看。",
+      "invalid": "请核对操作号、当前分派和送审字段。",
+      "storage": "当前标签页无法保存操作号。",
+      "unknown": "结果待查，请按原操作号查回。",
+      "unavailable": "暂时无法查证回执，请稍后按原号查询。"
     }
   }
 }

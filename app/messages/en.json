@@ -1024,6 +1024,8 @@
       "method": "Method reference",
       "trial": "Trial evidence",
       "unconfirmed": "Unconfirmed receipt",
+      "contribution": "Approved public contribution",
+      "contribution_review": "Contribution under review",
       "processing_permission": "Processing permission for this edition"
     },
     "version": "Version {version}",
@@ -1031,6 +1033,115 @@
       "erase": "Erase the original and derived data",
       "release": "Remove only my relation. Independent rights remain valid.",
       "review": "Hold erasure for review"
+    }
+  },
+  "contributionCopy": {
+    "copy": "Reader copy",
+    "by": "By {name}",
+    "file": "Attachment · {media} · {bytes} bytes",
+    "from": "Source · {source}",
+    "action": {
+      "approve": "Approved",
+      "return": "Changes requested",
+      "reject": "Not approved"
+    },
+    "field": {
+      "title": "Title",
+      "body": "Text",
+      "source": "Source",
+      "permission": "Permission",
+      "signature": "Byline",
+      "attachment": "Attachment",
+      "version": "Material version"
+    },
+    "change": "Please correct",
+    "allowed": "Accepted materials",
+    "review": "Review information · hidden from readers",
+    "permission": {
+      "unknown": "Permission to publish is unverified",
+      "creator": "I created this content and may publish it",
+      "license": "I have permission to publish this content"
+    },
+    "anonymous": "No byline",
+    "noFile": "No attachment",
+    "edition": "Original · version {version}",
+    "fingerprint": "Reader copy · SHA-256",
+    "reviewed": "Version {version} · submission {revision}",
+    "current": "Reader copy · version {version}",
+    "previous": "Previous submission · version {version}",
+    "missing": {
+      "permission": "Confirm the right to publish.",
+      "evidence": "Explain the permission or provide a reference.",
+      "body": "Include public text or an attachment.",
+      "source": "Provide the original source for readers.",
+      "unavailable": "This version is unavailable. Check the current rights.",
+      "changed": "Rights have changed. Check this version and save a new draft."
+    }
+  },
+  "contributionReview": {
+    "title": "Public contributions",
+    "receipt": "Review receipt",
+    "application": "Application {id}",
+    "operation": "Operation {id}",
+    "submission": "Submission {revision}",
+    "version": "Version {version}",
+    "received": "Received {date}",
+    "assigned": "Assigned to me",
+    "available": "Unassigned",
+    "pending": "Awaiting review",
+    "anonymous": "No byline",
+    "words": "Text only",
+    "number": "Review operation number",
+    "pendingId": "No confirmed result yet. Check only the original operation {id}.",
+    "lookup": "Look up decision",
+    "state": {
+      "correction": "Changes requested",
+      "approved": "Approved",
+      "rejected": "Not approved",
+      "withdrawn": "Withdrawn"
+    },
+    "handled": "Applications I handled",
+    "failed": "Unable to verify the assignment or current version.",
+    "refresh": "Check again",
+    "loading": "Checking…",
+    "empty": "No records in this view.",
+    "stopped": "Permission ended · catalogue update pending · {event}",
+    "waiting": "Awaiting catalogue receipt · {event}",
+    "next": "Next page",
+    "first": "First page",
+    "attachment": "Save submitted attachment for review",
+    "noFile": "Attachment unavailable. Recheck the case before continuing.",
+    "read": "Attachment receipt {id}",
+    "decision": "Review decision",
+    "choice": {
+      "return": "Request changes",
+      "approve": "Approve",
+      "reject": "Decline"
+    },
+    "duplicates": "Other approved contributions for this version · {count}",
+    "correct": "Fields to correct",
+    "allowed": "Accepted supporting materials",
+    "reason": "Reason visible to the applicant",
+    "check": "Check decision",
+    "needs": "Choose the fields and specify accepted materials for a return. Include a reason.",
+    "confirm": {
+      "return": "Confirm request for changes",
+      "approve": "Confirm approval",
+      "reject": "Confirm decline"
+    },
+    "back": "Edit decision",
+    "expected": {
+      "return": "The applicant can amend this application and submit a new revision.",
+      "approve": "Only this copy is approved. Catalogue display requires a separate receipt.",
+      "reject": "This review ends without creating a public copy."
+    },
+    "error": {
+      "changed": "The submitted copy or permission has changed. Reopen the case.",
+      "denied": "Access has ended.",
+      "invalid": "Check the operation number, assignment and submitted fields.",
+      "storage": "Unable to save the operation number in this tab.",
+      "unknown": "Outcome unconfirmed. Look up the original operation only.",
+      "unavailable": "Receipt unavailable. Check the original operation later."
     }
   }
 }
